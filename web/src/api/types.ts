@@ -146,3 +146,89 @@ export interface SnaRow {
 export interface WorkbenchPayload extends GraphPayload {
   sna: SnaRow[]
 }
+
+/** POST /lookup：任意真實地址的事實比對＋（TRON）結構訊號 */
+export interface FreezeRead {
+  token: string
+  issuer?: string
+  chain: string
+  contract?: string
+  fn?: string
+  /** true 已凍結、false 未凍結、null 無法讀取（不是「未凍結」） */
+  blacklisted: boolean | null
+  problem: string | null
+  problem_en?: string | null
+  source?: string
+  read_at?: string
+}
+
+export interface OfacFact {
+  hit: boolean
+  lists: string[]
+  name_zh: string
+  name_en?: string
+  /** 0xB10C 擷取版的 commit 日期（不是 OFAC 官方名單發布日） */
+  list_date: string
+  downloaded_at: string
+  official_source: string
+  extracted_by: string
+  unique_addresses: number
+  note_zh: string
+  note_en?: string
+}
+
+export interface FreezeEventFact {
+  found: boolean
+  event: 'AddedBlackList' | 'RemovedBlackList' | null
+  block: number | null
+  block_time: string | null
+  tx: string | null
+  tronscan: string | null
+  window_from_block: number
+  window_to_block: number
+  fetched_at: string
+  source: string
+}
+
+export interface LookupModel {
+  available: boolean
+  reason_zh?: string
+  reason_en?: string
+  retryable?: boolean
+  rule_score?: number
+  self_score?: number
+  association_score?: number
+  gnn_score?: number | null
+  gnn_facts_zh?: string[]
+  gnn_facts_en?: string[]
+  signals_zh?: string[]
+  signals_en?: string[]
+  associations?: { node: string; distance: number; motifs_zh: string[]; motifs_en?: string[]; path: string[] }[]
+  graph?: GraphPayload
+  highlight_path?: string[]
+  partial?: boolean
+  partial_zh?: string | null
+  partial_en?: string | null
+  transfer_note_zh?: string
+  transfer_note_en?: string
+  caveat_zh?: string
+  caveat_en?: string
+}
+
+export interface LookupResult {
+  address: string
+  chain: 'tron' | 'evm'
+  chain_zh: string
+  checked_at: string
+  elapsed_seconds: number
+  cached: boolean
+  facts: {
+    ofac: OfacFact
+    freezes: FreezeRead[]
+    freeze_event: FreezeEventFact | null
+    any_hit: boolean
+  }
+  model: LookupModel
+  decision_note_zh: string
+  decision_note_en?: string
+}

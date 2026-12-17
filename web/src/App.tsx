@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { API_DOCS_URL, warmUp } from './api/client'
+import Check from './pages/Check'
 import { useLang } from './i18n'
 import Landing from './pages/Landing'
+import Play from './pages/Play'
 import Research from './pages/Research'
 import Screening from './pages/Screening'
 import Workbench from './pages/Workbench'
@@ -10,6 +12,7 @@ import Workbench from './pages/Workbench'
 const NAV = [
   { to: '/', zh: '首頁', en: 'Home' },
   { to: '/screening', zh: '出金審查', en: 'Screening' },
+  { to: '/check', zh: '查地址', en: 'Check address' },
   { to: '/workbench', zh: '金流圖譜', en: 'Fund-flow graph' },
   { to: '/research', zh: '模型研究', en: 'Research' },
 ]
@@ -85,7 +88,7 @@ export default function App() {
               <span className="block text-[11px] text-muted">{t('雙引擎虛擬資產出金審查', 'Dual-engine crypto withdrawal screening')}</span>
             </span>
           </NavLink>
-          <div className="order-last flex w-full gap-5 text-[15px] md:order-none md:ml-6 md:w-auto">
+          <div className="order-last flex w-full flex-wrap gap-x-5 text-[15px] md:order-none md:ml-6 md:w-auto">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}
@@ -120,6 +123,8 @@ export default function App() {
           <Route path="/screening" element={<Screening />} />
           <Route path="/workbench" element={<Workbench />} />
           <Route path="/research" element={<Research />} />
+          <Route path="/play" element={<Play />} />
+          <Route path="/check" element={<Check />} />
         </Routes>
       </main>
 

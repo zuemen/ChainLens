@@ -11,7 +11,7 @@
   },
   "rewrites": [
     {
-      "source": "/(screening|workbench|research)",
+      "source": "/(screening|workbench|research|play|check)",
       "destination": "/index.html"
     }
   ]

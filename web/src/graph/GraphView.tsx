@@ -126,17 +126,24 @@ function GraphLegend({ scheme, hasPath, hasFocus }: { scheme: ColorScheme; hasPa
           { color: GRAPH_COLOR.entity, label: t('已標註實體（描邊）', 'Labelled entity (outline)') },
           { color: GRAPH_COLOR.minor, label: t('剝離的小額地址', 'Peeled-off small address') },
         ]
-      : [
-          { color: GRAPH_COLOR.risk, label: t('高風險 ≥0.7', 'High risk ≥0.7') },
-          { color: GRAPH_COLOR.victim, label: t('中風險 ≥0.4', 'Medium risk ≥0.4') },
-          { color: GRAPH_COLOR.normal, label: t('低風險', 'Low risk') },
-        ]
+      : scheme === 'neutral'
+        ? [
+            { color: GRAPH_COLOR.risk, label: t('結構分數 ≥0.7', 'Structural score ≥0.7') },
+            { color: GRAPH_COLOR.victim, label: t('結構分數 ≥0.4', 'Structural score ≥0.4') },
+            { color: GRAPH_COLOR.normal, label: t('其他', 'Other') },
+          ]
+        : [
+            { color: GRAPH_COLOR.risk, label: t('高風險 ≥0.7', 'High risk ≥0.7') },
+            { color: GRAPH_COLOR.victim, label: t('中風險 ≥0.4', 'Medium risk ≥0.4') },
+            { color: GRAPH_COLOR.normal, label: t('低風險', 'Low risk') },
+          ]
+  const neutral = scheme === 'neutral'
   return (
     <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
       {hasPath && (
         <li className="flex items-center gap-2">
           <span aria-hidden="true" className="inline-block h-1 w-7" style={{ backgroundColor: GRAPH_COLOR.risk }} />
-          {t('風險資金路徑', 'Risky fund path')}
+          {neutral ? t('通往符合圖樣地址的路徑', 'Path to a pattern-matched address') : t('風險資金路徑', 'Risky fund path')}
         </li>
       )}
       {hasFocus && (
@@ -146,7 +153,7 @@ function GraphLegend({ scheme, hasPath, hasFocus }: { scheme: ColorScheme; hasPa
             className="inline-block h-3.5 w-3.5 rounded-full border-[3px]"
             style={{ backgroundColor: GRAPH_COLOR.focus, borderColor: GRAPH_COLOR.risk }}
           />
-          {t('審查目標', 'Target')}
+          {neutral ? t('查詢的地址', 'Queried address') : t('審查目標', 'Target')}
         </li>
       )}
       {items.map((item) => (

@@ -1,5 +1,5 @@
 import { describeError } from './errors'
-import type { Scenario, ScreenResult, WorkbenchPayload } from './types'
+import type { LookupResult, Scenario, ScreenResult, WorkbenchPayload } from './types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
 
@@ -61,6 +61,11 @@ export function postGraph(body: {
   address?: string
 }): Promise<WorkbenchPayload> {
   return post<WorkbenchPayload>('/graph', body)
+}
+
+/** 任意真實地址：名單與凍結事實＋（TRON）金流圖與結構訊號。TRON 約 5–20 秒。 */
+export function postLookup(address: string): Promise<LookupResult> {
+  return post<LookupResult>('/lookup', { address })
 }
 
 /** 背景喚醒 serverless 函式。冷啟動實測約 5 秒，趁使用者閱讀時吃掉。 */

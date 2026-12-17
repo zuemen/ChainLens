@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { AgenticNext } from '../components/AgenticNext'
 import { CaseReplay } from '../components/CaseReplay'
 import { DualEngineDiagram } from '../components/DualEngineDiagram'
 import { StepF1Chart } from '../components/StepF1Chart'
@@ -43,6 +44,10 @@ const DONE = [
   { zh: 'GNN 模型：GraphSAGE 13 特徵，模型只升不降', en: 'GNN model: GraphSAGE on 13 features — it can escalate, never downgrade' },
   { zh: '八個情境、三級處置、STR 草稿', en: 'Eight scenarios, three-tier decisions, STR drafts' },
   { zh: '網站、API 與金流圖譜工作台', en: 'Website, API and fund-flow graph workbench' },
+  {
+    zh: '查任意 TRON／以太坊地址：OFAC 名單＋發行商凍結比對；TRON 另抓該地址與最多 8 個對手方的 USDT 轉帳',
+    en: 'Check any TRON / Ethereum address: OFAC list + issuer freeze lookup; for TRON, live USDT transfers of the address and up to 8 counterparties',
+  },
   { zh: '自動化測試持續整合', en: 'Automated tests in continuous integration' },
 ]
 
@@ -50,7 +55,8 @@ const ROADMAP = [
   { zh: 'GNN 模型以真實標註資料驗證', en: 'Validate the GNN model on real labelled data' },
   { zh: '判定證據持久化稽核留存', en: 'Persist decision evidence for audit' },
   { zh: '跨實例限流與混幣服務偵測', en: 'Cross-instance rate limiting and mixer detection' },
-  { zh: '比特幣／以太坊即時擷取', en: 'Live Bitcoin / Ethereum ingestion' },
+  { zh: '以太坊／比特幣金流圖（以太坊目前只做名單與凍結比對）', en: 'Ethereum / Bitcoin flow graphs (Ethereum currently gets list and freeze checks only)' },
+  { zh: 'Agentic Web：審查代理跨網站查證，人做最後決定（規劃中，尚未上線）', en: 'Agentic Web: a screening agent that verifies across sites, with a person making the final call (planned, not live)' },
   { zh: '臺灣在地標註資料集', en: 'A locally labelled Taiwan dataset' },
 ]
 
@@ -76,6 +82,59 @@ function SectionHead({ index, kicker, title, lead }: { index: string; kicker: st
   )
 }
 
+/**
+ * 掃碼進站的第一屏：一句話是什麼＋3 步試玩。手機放在主標題之前，桌機放在右上角。
+ * 三步固定為情境一（名單之外看上游）→ 情境七（模型補抓）→ 情境四（被害人不連坐）。
+ */
+const PLAY_PATH = [
+  { id: 1, label: '乾淨的地址，髒的上游', label_en: 'A clean address, a dirty upstream' },
+  { id: 7, label: '快進快出中繼', label_en: 'Fast in, fast out relay' },
+  { id: 4, label: '被害人不連坐', label_en: 'Victims are not penalised' },
+]
+
+function PlayCard() {
+  const { t } = useLang()
+  return (
+    <aside
+      aria-labelledby="play-card-title"
+      className="reveal relative z-10 border border-line-strong bg-ink/85 p-4 backdrop-blur md:max-w-md lg:absolute lg:right-6 lg:top-16 lg:w-80"
+    >
+      <p className="text-sm leading-relaxed">
+        <strong>{t('一句話：', 'In one line: ')}</strong>
+        {t(
+          '交易所出金前，鏈鏡追查收款地址的上游資金是不是來自詐騙，並附上證據。',
+          "before an exchange pays out, ChainLens traces whether the receiving address's upstream funds came from fraud, with evidence.",
+        )}
+      </p>
+      <h2 id="play-card-title" className="mt-3 text-lg font-black">{t('3 步試玩（約 1 分鐘）', 'Try it in 3 steps (about 1 minute)')}</h2>
+      <ol className="mt-2 space-y-1.5 text-sm">
+        {PLAY_PATH.map((item, index) => (
+          <li key={item.id}>
+            <Link to={`/play?step=${index + 1}`} className="flex min-h-[44px] items-center gap-2 hover:text-signal">
+              <span className="tabular w-5 shrink-0 font-black text-signal">{index + 1}</span>
+              <span>
+                <span className="tabular text-muted">{t('情境', 'Scenario')} {String(item.id).padStart(2, '0')}</span>　{t(item.label, item.label_en)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      <Link to="/play" className="mt-3 block bg-signal px-4 py-2.5 text-center font-bold text-ink hover:opacity-90">
+        {t('開始：先猜再看 →', 'Start: guess first, then look →')}
+      </Link>
+      <Link to="/check" className="mt-2 block border border-line-strong px-4 py-2.5 text-center font-bold hover:border-text">
+        {t('查任意真實地址 →', 'Check any real address →')}
+      </Link>
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        {t(
+          '試玩為合成劇本；真實地址只看名單、凍結事實與結構訊號，不下處置結論。',
+          'The walkthrough uses synthetic scenarios; real addresses show only list matches, freeze facts and structural signals, never a decision.',
+        )}
+      </p>
+    </aside>
+  )
+}
+
 export default function Landing() {
   const { t, lang } = useLang()
   const decisionText = lang === 'en' ? DECISION_EN : DECISION_ZH
@@ -84,8 +143,9 @@ export default function Landing() {
       {/* ── 主視覺：一句話＋案件重演 ── */}
       <section className="hero-glow relative overflow-hidden">
         <div className="stage-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-        <div className="relative mx-auto max-w-6xl px-4 pb-4 pt-12 md:px-6 md:pt-16 2xl:max-w-7xl">
-          <div className="reveal max-w-4xl">
+        <div className="relative mx-auto max-w-6xl px-4 pb-4 pt-5 md:px-6 md:pt-16 2xl:max-w-7xl">
+          <PlayCard />
+          <div className="reveal mt-8 max-w-4xl lg:mt-0">
             <div className="kicker">{t('虛擬資產出金審查・規則引擎＋圖神經網路模型', 'Crypto withdrawal screening · rule engine + graph neural network')}</div>
             <h1 className="mt-4 text-4xl font-black leading-[1.15] md:text-6xl">
               {t('錢出去之前，', 'Before the money leaves,')}
@@ -101,6 +161,9 @@ export default function Landing() {
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/screening?auto=1" className="bg-signal px-6 py-3 font-bold text-ink hover:opacity-90">
                 {t('操作即時審查', 'Try live screening')}
+              </Link>
+              <Link to="/check" className="border border-line-strong px-6 py-3 font-bold hover:border-text">
+                {t('查任意地址', 'Check any address')}
               </Link>
               <a href="#pains" className="border border-line-strong px-6 py-3 font-bold hover:border-text">
                 {t('八個痛點，八個情境', 'Eight pain points, eight scenarios')}
@@ -231,8 +294,8 @@ export default function Landing() {
             kicker={t('現況與規劃', 'Status and roadmap')}
             title={t('已經可以操作的，與接下來要做的', 'What works today, and what comes next')}
             lead={t(
-              '示範情境為合成劇本資料；GNN 模型尚未用真實標註資料驗證；尚無商業客戶。原始碼與測試全部公開。',
-              'Demo scenarios use synthetic data; the GNN model has not been validated on real labelled data; there are no commercial clients yet. All source code and tests are public.',
+              '示範情境為合成劇本資料；真實地址可查名單、凍結與 TRON 結構訊號；GNN 模型尚未用真實標註資料驗證；尚無商業客戶。原始碼與測試全部公開。',
+              'Demo scenarios use synthetic data; real addresses can be checked against lists, freezes and TRON structural signals; the GNN model has not been validated on real labelled data; there are no commercial clients yet. All source code and tests are public.',
             )}
           />
           <div className="mt-10 grid gap-10 md:grid-cols-2">
@@ -266,6 +329,11 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ── 伍 下一步：Agentic Web ── */}
+      <section className="mx-auto max-w-6xl px-4 py-16 md:px-6 2xl:max-w-7xl">
+        <AgenticNext />
+      </section>
+
       {/* ── 行動呼籲 ── */}
       <section className="hero-glow">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:grid-cols-[1fr_auto] md:items-center md:px-6 2xl:max-w-7xl">
@@ -274,8 +342,8 @@ export default function Landing() {
             <Link to="/screening?auto=1" className="bg-signal px-6 py-3 font-bold text-ink hover:opacity-90">
               {t('操作即時審查', 'Try live screening')}
             </Link>
-            <Link to="/workbench" className="border border-line-strong px-6 py-3 font-bold hover:border-text">
-              {t('金流圖譜工作台', 'Fund-flow graph workbench')}
+            <Link to="/check" className="border border-line-strong px-6 py-3 font-bold hover:border-text">
+              {t('查任意地址', 'Check any address')}
             </Link>
           </div>
         </div>

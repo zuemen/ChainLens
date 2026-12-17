@@ -1,13 +1,37 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ApiError, postGraph } from '../api/client'
 import type { GraphNode, WorkbenchPayload } from '../api/types'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { Panel } from '../components/Panel'
 import { GraphView } from '../graph/GraphView'
 import { ScenarioGraph } from '../graph/ScenarioGraph'
+import { detectChain } from '../content/play'
 import { useLang } from '../i18n'
 
 const TRON_ADDRESS = /^T[1-9A-HJ-NP-Za-km-z]{33}$/
+
+/** 貼了非 TRON 地址時給友善說明，而不是只說格式錯 */
+function addressHint(value: string, en: boolean): string {
+  switch (detectChain(value)) {
+    case 'evm':
+      return en
+        ? 'This is an Ethereum address. The flow graph supports TRON USDT only, but the Check address page can match it against the OFAC list and stablecoin freezes.'
+        : '這是以太坊地址：金流圖只支援 TRON USDT，但可以到「查地址」頁比對 OFAC 名單與穩定幣凍結狀態。'
+    case 'btc':
+      return en
+        ? 'This looks like a Bitcoin address, which is not supported. TRON and Ethereum addresses can be checked.'
+        : '這看起來是比特幣地址，目前不支援。可查 TRON 與以太坊地址。'
+    case 'demo':
+      return en
+        ? 'This is a scenario address: press "Load scenario graph", or open the matching case on the Screening page.'
+        : '這是劇本情境的地址：請按「載入劇本圖」，或到出金審查頁點對應情境。'
+    default:
+      return en
+        ? 'Invalid address: it must be a Base58 mainnet address starting with T (34 characters).'
+        : '地址格式不正確：需為 T 開頭的 Base58 主網地址（34 字元）。'
+  }
+}
 
 type GraphSource = { kind: 'scenario' } | { kind: 'tron'; address: string }
 
@@ -19,6 +43,7 @@ function sourceLabel(source: GraphSource | null, en: boolean): string {
 
 export default function Workbench() {
   const { t, lang } = useLang()
+  const navigate = useNavigate()
   const [address, setAddress] = useState('')
   const [payload, setPayload] = useState<WorkbenchPayload | null>(null)
   // 目前畫面上這張圖的來源；只在成功查詢後更新，失敗時維持不變
@@ -72,8 +97,8 @@ export default function Workbench() {
         <h1 className="mt-1 text-3xl font-black leading-tight md:text-4xl">{t('金流圖譜工作台', 'Fund-flow graph workbench')}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
           {t(
-            '預設載入與首頁、出金審查同一份劇本圖，點任一節點看該地址的風險證據。本機部署並設定金鑰後可輸入 TRON 主網地址即時抓取 2 階 USDT 金流圖（約 10–30 秒）；公開 Demo 站停用即時查詢。',
-            "Loads the same scenario graph used on the home and screening pages; click any node to see that address's risk evidence. When self-hosted with an API key you can enter a TRON mainnet address to fetch its 2-hop USDT flow graph live (about 10–30 s); live lookups are disabled on the public demo.",
+            '預設載入與首頁、出金審查同一份劇本圖，點任一節點看該地址的風險證據。輸入 TRON 主網地址會帶到「查地址」頁，即時抓該地址與最多 8 個對手方的 USDT 進出轉帳，並比對名單與凍結（約 5–20 秒）。',
+            "Loads the same scenario graph used on the home and screening pages; click any node to see that address's risk evidence. Entering a TRON mainnet address takes you to the Check address page, which fetches live USDT transfers in and out of that address and up to 8 of its counterparties and checks sanctions and freeze lists (about 5–20 s).",
           )}
         </p>
       </header>
@@ -90,18 +115,18 @@ export default function Workbench() {
             />
             {address && !addressValid && (
               <span className="mt-1 block text-xs text-review">
-                {t('地址格式不正確：需為 T 開頭的 Base58 主網地址（34 字元）。', 'Invalid address: it must be a Base58 mainnet address starting with T (34 characters).')}
+                {addressHint(address, lang === 'en')}
               </span>
             )}
           </label>
 
           <button
             type="button"
-            onClick={() => load('tron')}
-            disabled={!addressValid || loading}
+            onClick={() => navigate(`/check?address=${encodeURIComponent(address)}`)}
+            disabled={!(addressValid || detectChain(address) === 'evm') || loading}
             className="bg-signal px-6 py-2.5 font-bold text-ink hover:opacity-90 disabled:opacity-40"
           >
-            {loading ? t('查詢中…', 'Loading…') : t('抓取真實金流', 'Fetch real flows')}
+            {t('查這個真實地址', 'Check this real address')}
           </button>
 
           <button

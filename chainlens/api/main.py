@@ -29,8 +29,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
+from chainlens.api import lookup as lookup_mod
 from chainlens.api.serialize import graph_to_json, sna_table
-from chainlens.data import elliptic, scenario, tron
+from chainlens.data import elliptic, facts, scenario, tron
 from chainlens.explain.evidence import PipelineResult, generate_evidence, run_pipeline
 from chainlens.explain.screening import screen_withdrawal
 
@@ -96,6 +97,8 @@ _RATE_LIMIT = int(os.getenv("CHAINLENS_RATE_LIMIT", "30"))  # 每視窗允許次
 _RATE_WINDOW = int(os.getenv("CHAINLENS_RATE_WINDOW_SECONDS", "60"))
 _rate_hits: dict[str, deque[float]] = defaultdict(deque)
 _rate_lock = threading.Lock()
+# /lookup 會即時打 TronGrid 與以太坊公開節點，另設較嚴的每 IP 額度（快取命中也計入）
+_LOOKUP_RATE_LIMIT = int(os.getenv("CHAINLENS_LOOKUP_RATE_LIMIT", "8"))
 
 
 def _client_key(request: Request) -> str:
@@ -106,16 +109,17 @@ def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _rate_limit(request: Request) -> None:
-    if _RATE_LIMIT <= 0:  # 設為 0 或負數即停用（本機測試用）
+def _rate_limit(request: Request, *, bucket: str = "", limit: int | None = None) -> None:
+    limit = _RATE_LIMIT if limit is None else limit
+    if _RATE_LIMIT <= 0 or limit <= 0:  # 設為 0 或負數即停用（本機測試用）
         return
-    key = _client_key(request)
+    key = f"{bucket}:{_client_key(request)}"
     now = time.monotonic()
     with _rate_lock:
         hits = _rate_hits[key]
         while hits and now - hits[0] > _RATE_WINDOW:
             hits.popleft()
-        if len(hits) >= _RATE_LIMIT:
+        if len(hits) >= limit:
             raise HTTPException(
                 status_code=429,
                 detail=f"請求過於頻繁，請於 {_RATE_WINDOW} 秒後再試",
@@ -148,6 +152,12 @@ class ScreenRequest(BaseModel):
     request_id: str | None = Field(default=None, max_length=64)
 
 
+class LookupRequest(BaseModel):
+    """任意真實地址查詢：TRON（T 開頭）或 Ethereum（0x 開頭）。"""
+
+    address: str = Field(min_length=1, max_length=80)
+
+
 class GraphRequest(BaseModel):
     """工作台圖譜請求：出金審查劇本圖、小型範例圖，或 TronGrid 即時抓取的 2-hop 真實圖。"""
 
@@ -159,7 +169,7 @@ class GraphRequest(BaseModel):
 # 與 API 同源提供：訪客打開網址看到的是網站而不是 Swagger，前端呼叫 API 也免 CORS。
 SITE_DIR = Path(__file__).resolve().parents[2] / "public"
 # 前端路由（react-router）。重新整理或直接開這些網址時須回 index.html 交給前端處理。
-SPA_ROUTES = {"screening", "workbench", "research"}
+SPA_ROUTES = {"screening", "workbench", "research", "play", "check"}
 # index.html 不可被快取，否則重新部署後訪客仍拿到指向舊 hash 資產的舊頁
 _NO_CACHE = {"Cache-Control": "no-cache"}
 
@@ -316,6 +326,36 @@ def graph(
     )
     payload["sna"] = sna_table(sna_df, evidences)
     return payload
+
+
+@app.post("/lookup")
+def lookup(req: LookupRequest, request: Request) -> dict[str, Any]:
+    """任意真實地址：名單與凍結事實（附來源與日期）＋ TRON USDT 金流圖與結構訊號。
+
+    公開唯讀、不需金鑰；每 IP 限速、結果快取、同時查詢數上限、抓圖時限。
+    設定 CHAINLENS_LOOKUP_ENABLED=0 可整個關閉。
+    """
+    if os.getenv("CHAINLENS_LOOKUP_ENABLED", "1") == "0":
+        raise HTTPException(status_code=503, detail="即時地址查詢暫時關閉")
+    address = facts.clean_address(req.address)
+    if address in scenario.SCREEN_TARGETS:
+        raise HTTPException(status_code=400, detail="這是劇本情境的地址，請到出金審查頁")
+    chain = facts.detect_chain(address)
+    if chain == "unknown":
+        if address.upper().startswith("T") and len(address) == 34:
+            detail = "看起來是 TRON 地址，但校驗碼不對（TRON 地址大小寫有差別），請整段複製貼上"
+        elif address.lower().startswith("0x"):
+            detail = "以太坊地址需為 0x 加 40 個十六進位字元"
+        else:
+            detail = "目前只支援 TRON（T 開頭、34 字元）與 Ethereum（0x 開頭、42 字元）地址"
+        raise HTTPException(status_code=400, detail=detail)
+    _rate_limit(request, bucket="lookup", limit=_LOOKUP_RATE_LIMIT)
+    try:
+        return lookup_mod.lookup(address)
+    except lookup_mod.LookupBusy as exc:
+        raise HTTPException(
+            status_code=503, detail="同時查詢的人較多，請 10 秒後再試"
+        ) from exc
 
 
 def _build_graph(req: ScoreRequest, x_api_key: str | None = None) -> tuple[nx.DiGraph, Any]:

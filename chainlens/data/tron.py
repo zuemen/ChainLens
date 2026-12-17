@@ -20,6 +20,7 @@ import networkx as nx
 USDT_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"  # TRON 主網 USDT
 BASE_URL = "https://api.trongrid.io/v1/accounts/{address}/transactions/trc20"
 ANON_DELAY_SECONDS = 0.5  # 無 API key 時的匿名限速延遲
+RATE_LIMIT_BACKOFF_SECONDS = 1.5  # 遇 HTTP 429 且沒有 Retry-After 時的退避秒數
 # 快取目錄可經 CHAINLENS_CACHE_DIR 覆寫（serverless 需指向可寫的 /tmp）
 DEFAULT_CACHE_DIR = Path(os.getenv("CHAINLENS_CACHE_DIR", "data/cache"))
 DEFAULT_CACHE_TTL_SECONDS = 24 * 3600  # 鏈上金流持續變動，快取一天後過期重抓
@@ -80,14 +81,33 @@ def _fetch_transfers(
     headers = {"TRON-PRO-API-KEY": api_key} if api_key else {}
     if not api_key:
         time.sleep(ANON_DELAY_SECONDS)
-    response = client.get(
-        BASE_URL.format(address=address),
-        params={"only_confirmed": "true", "limit": 200, "contract_address": USDT_CONTRACT},
-        headers=headers,
-        timeout=15.0,
-    )
+    for attempt in range(2):
+        response = client.get(
+            BASE_URL.format(address=address),
+            params={"only_confirmed": "true", "limit": 200, "contract_address": USDT_CONTRACT},
+            headers=headers,
+            timeout=15.0,
+        )
+        if response.status_code != 429 or attempt:
+            break
+        # TronGrid 限流：照 Retry-After（上限 3 秒）退避後重試一次，仍 429 就交給呼叫端
+        time.sleep(_retry_after_seconds(response))
     response.raise_for_status()
     return _parse_transfers(response.json())
+
+
+def _retry_after_seconds(response: httpx.Response) -> float:
+    """429 的退避秒數：照 Retry-After（秒），限 0.5–3 秒；沒有就用預設退避秒數。"""
+    try:
+        wait = float(response.headers.get("Retry-After", ""))
+    except ValueError:
+        wait = RATE_LIMIT_BACKOFF_SECONDS
+    return min(max(wait, 0.5), 3.0)
+
+
+def is_rate_limited(exc: BaseException) -> bool:
+    """是否為 TronGrid 限流（HTTP 429）造成的失敗。"""
+    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
 
 
 def build_graph_from_transfers(transfers: list[dict[str, Any]]) -> nx.DiGraph:
@@ -125,16 +145,26 @@ def fetch_two_hop_graph(
     cache_dir: Path | None = DEFAULT_CACHE_DIR,
     max_neighbors: int = 8,
     cache_ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS,
+    deadline: float | None = None,
 ) -> nx.DiGraph:
     """以 address 為中心抓取 2-hop USDT 金流圖（對手方最多 max_neighbors 個）。
 
     address 僅允許英數字元（快取檔名與 URL 皆直接使用，防路徑穿越/注入）；
     API/前端入口應另以 is_valid_tron_address 做完整格式驗證。
+
+    deadline（time.monotonic() 時刻）：超過就停止抓下一個對手方，回傳已抓到的部分，
+    並在 g.graph["partial"] 標示；部分結果不寫入快取。g.graph["neighbors_fetched"]／
+    ["neighbors_total"] 記錄第 2 階實際抓了幾個對手方，g.graph["skipped"] 記錄沒抓到的原因
+    （deadline＝時限到、rate_limited＝TronGrid 429 退避重試後仍被限流、error＝其他讀取錯誤）。
     """
     if not _SAFE_ADDRESS_RE.match(address):
         raise ValueError(f"地址含非法字元：{address!r}")
     cache_file = cache_dir / f"{address}_2hop.json" if cache_dir else None
     transfers = _read_cache(cache_file, cache_ttl_seconds) if cache_file else None
+    partial = False
+    fetched = total = None
+    # 第 2 階沒抓到的原因：時限到（deadline）、TronGrid 限流（rate_limited）、其他讀取錯誤（error）
+    skipped = {"deadline": 0, "rate_limited": 0, "error": 0}
     if transfers is None:
         with httpx.Client() as client:
             transfers = _fetch_transfers(address, api_key, client)
@@ -143,10 +173,24 @@ def fetch_two_hop_graph(
                 peer = t["to"] if t["from"] == address else t["from"]
                 if peer != address and peer not in neighbors:
                     neighbors.append(peer)
+            total = min(len(neighbors), max_neighbors)
+            fetched = 0
             for peer in neighbors[:max_neighbors]:
-                transfers.extend(_fetch_transfers(peer, api_key, client))
+                if deadline is not None and time.monotonic() >= deadline:
+                    partial = True
+                    break
+                try:
+                    transfers.extend(_fetch_transfers(peer, api_key, client))
+                except httpx.HTTPError as exc:
+                    if deadline is None:
+                        raise
+                    partial = True  # 有時限的呼叫（公開查詢）：單一對手方失敗不拖垮整張圖
+                    skipped["rate_limited" if is_rate_limited(exc) else "error"] += 1
+                    continue
+                fetched += 1
+            skipped["deadline"] = total - fetched - skipped["rate_limited"] - skipped["error"]
         transfers = _dedupe_transfers(transfers)
-        if cache_file:
+        if cache_file and not partial:
             # 快取為選配加速；唯讀檔案系統（如 Vercel serverless，除 /tmp 外唯讀）
             # 寫入失敗不應中斷評分，靜默略過即可
             try:
@@ -162,6 +206,10 @@ def fetch_two_hop_graph(
                 pass
     g = build_graph_from_transfers(transfers)
     g.graph["center"] = address
+    g.graph["partial"] = partial
+    g.graph["neighbors_fetched"] = fetched
+    g.graph["neighbors_total"] = total
+    g.graph["skipped"] = skipped
     return g
 
 

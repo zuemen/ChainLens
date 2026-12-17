@@ -132,6 +132,7 @@ def test_site_assets_and_spa_routes(tmp_path, monkeypatch) -> None:
     _fake_site(tmp_path, monkeypatch)
     assert client.get("/assets/app.js").text == "console.log(1)"
     assert "<title>site</title>" in client.get("/screening").text
+    assert "<title>site</title>" in client.get("/play").text
     assert client.get("/no-such-page").status_code == 404
     # API 路由不受 catch-all 影響
     assert client.get("/health").json() == {"status": "ok"}

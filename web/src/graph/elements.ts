@@ -45,15 +45,17 @@ const MED_SCORE = 0.4
  * role＝劇本圖，沿用角色語意配色。
  * risk＝工作台，範例圖與真實 TRON 圖沒有 role 屬性（全是 normal），
  *       只靠角色著色會渲染成整片單色，故改用分數色階。
+ * neutral＝查任意真實地址：配色同 risk 的分數色階，但圖例改為中性用語（不寫高／中／低風險），
+ *       因為對真實地址只給結構訊號、不下風險結論。
  */
-export type ColorScheme = 'role' | 'risk'
+export type ColorScheme = 'role' | 'risk' | 'neutral'
 
 export function nodeColor(
   node: GraphNode,
   options: { scheme: ColorScheme; focus?: string },
 ): string {
   if (options.focus && node.id === options.focus) return FOCUS_COLOR
-  if (options.scheme === 'risk') {
+  if (options.scheme === 'risk' || options.scheme === 'neutral') {
     if (node.score >= HIGH_SCORE) return HIT_COLOR
     if (node.score >= MED_SCORE) return MED_COLOR
     return LOW_COLOR
