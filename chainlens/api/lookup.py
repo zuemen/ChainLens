@@ -47,7 +47,8 @@ _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 MODEL_CAVEAT_ZH = (
     "以下是結構訊號，不是對這個地址的指控：規則引擎與 GNN 模型是研究原型，"
     "GNN 以 240 張合成劇本圖訓練，尚未用真實標註資料驗證。交易所熱錢包、支付服務等"
-    "正常的大流量地址，結構上也常出現集資、分散等圖樣。"
+    "正常的大流量地址，結構上也常出現集資、分散等圖樣；從交易所提幣的一般地址，"
+    "也會因為上游是熱錢包而分數偏高。"
 )
 MODEL_CAVEAT_EN = (
     "These are structural signals, not an accusation against this address: the rule engine and "
@@ -214,13 +215,28 @@ def _model_section(address: str, deadline: float) -> dict[str, Any]:
 
     signals: list[str] = []
     signals_en: list[str] = []
-    own = [h for h in motif_hits if address in (h.risky_nodes or [h.center])]
-    if own:
-        motifs = sorted({h.motif for h in own})
+    centered = [h for h in motif_hits if h.center == address]
+    member_of = [
+        h for h in motif_hits if h.center != address and address in (h.risky_nodes or [])
+    ]
+    if centered:
+        motifs = sorted({h.motif for h in centered})
         names = "、".join(_MOTIF_ZH.get(m, m) for m in motifs)
         names_en = ", ".join(_MOTIF_EN.get(m, m) for m in motifs)
         signals.append(f"這個地址本身的轉帳結構符合「{names}」圖樣。")
         signals_en.append(f"This address's own transfers match the {names_en} pattern.")
+    if member_of:
+        hit = member_of[0]
+        name = _MOTIF_ZH.get(hit.motif, hit.motif)
+        name_en = _MOTIF_EN.get(hit.motif, hit.motif)
+        signals.append(
+            f"這個地址是 {hit.center}「{name}」圖樣的轉帳對象之一"
+            "（圖樣的中心是對方，不是這個地址）。"
+        )
+        signals_en.append(
+            f"This address is one of the counterparties in {hit.center}'s {name_en} pattern "
+            "(the pattern is centred on that address, not this one)."
+        )
     if associations:
         nearest = associations[0]
         names = "、".join(_MOTIF_ZH.get(m, m) for m in nearest.motifs)

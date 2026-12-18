@@ -285,3 +285,28 @@ def test_partial_reason_for_deadline() -> None:
     )
     zh, _ = lookup_mod._partial_text(g)
     assert zh is not None and "7 個因查詢時限" in zh and "限流" not in zh
+
+
+def test_lookup_member_of_others_pattern_is_not_called_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """只是別人「快速分散」的收款方時，不可寫成「這個地址本身」符合圖樣。"""
+    hub = "THubHubHubHubHubHubHubHubHubHubHub"
+    target = UNFROZEN_TRON
+    monkeypatch.setattr(facts, "check_facts", _fake_facts)
+
+    def fake_fetch(address: str, **_: Any) -> nx.DiGraph:
+        g = nx.DiGraph()
+        for i in range(12):
+            g.add_edge(f"TSrc{i:02d}", hub, amount=1000.0, timestamp=1_700_000_000 + i)
+        for i in range(10):
+            dst = target if i == 0 else f"TDst{i:02d}"
+            g.add_edge(hub, dst, amount=900.0, timestamp=1_700_000_100 + i)
+        g.graph.update(center=address, partial=False, neighbors_fetched=1, neighbors_total=1)
+        return g
+
+    monkeypatch.setattr(tron, "fetch_two_hop_graph", fake_fetch)
+    body = client.post("/lookup", json={"address": target}).json()
+    signals = " ".join(body["model"]["signals_zh"])
+    signals_en = " ".join(body["model"]["signals_en"])
+    assert "這個地址本身" not in signals
+    assert "own transfers" not in signals_en
+    assert "轉帳對象之一" in signals
