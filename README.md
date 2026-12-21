@@ -2,6 +2,8 @@
 
 **基於社會網路分析之虛擬資產詐騙金流偵測平台**
 
+**2026 台北金融科技獎 金融創新獎－校園組 優勝**；2026-12-18 於台北金融科技展（世貿一館）上台領獎並做主舞台 Demo，12/18–19 於 AW06 攤位展示（[活動與照片](https://zuemen.net/events#fintech-taipei-2026)）。
+
 **線上 Demo：<https://chain-lens-beta.vercel.app>**（出金審查情境、金流圖譜工作台、研究成果；API 文件在 [`/docs`](https://chain-lens-beta.vercel.app/docs)）。Demo 情境為合成劇本資料。
 
 **Demo 影片**（約 2 分鐘，動畫解說＋示範站真實錄影片段，情境皆為合成資料）：<https://zuemen.net/projects#chainlens>
