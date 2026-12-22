@@ -57,7 +57,8 @@ MODEL_CAVEAT_ZH = (
     "以下是研究訊號，不是對這個地址的指控。2026-12-22 用 107 個後來被 Tether 凍結的地址與 "
     "107 個一般收款地址實測：規則引擎總分分不出兩者（AUC 0.37，0.5 等於丟銅板），"
     "一般地址反而較常得高分；GNN 是 0.59。這兩個分數只用來看結構，不能拿來判斷好壞。"
-    "行為相似度另以公開凍結資料訓練，在 116 個低頻地址上 AUC 0.90，仍會誤報；"
+    "行為相似度另以公開凍結資料訓練，在 116 個低頻地址上 AUC 0.90，但只看單筆最大金額也有 0.86，"
+    "還不能證明模型比較好，也會誤報；"
     "被凍結也不代表做了壞事。"
 )
 MODEL_CAVEAT_EN = (
@@ -66,7 +67,8 @@ MODEL_CAVEAT_EN = (
     "could not separate them (AUC 0.37, where 0.5 is a coin flip) and ordinary addresses scored "
     "higher more often; the GNN reached 0.59. Use both scores to inspect structure only. "
     "Behaviour similarity is trained on public freeze labels and reached AUC 0.90 on 116 "
-    "low-activity addresses; it still raises false alarms, and being frozen does not prove "
+    "low-activity addresses, but largest single transfer alone reaches 0.86, so the model is not "
+    "proven better; it still raises false alarms, and being frozen does not prove "
     "wrongdoing."
 )
 DECISION_NOTE_ZH = "實際處置由法遵人員決定。"
