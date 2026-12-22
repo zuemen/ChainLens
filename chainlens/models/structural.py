@@ -77,7 +77,8 @@ def node_features(g: nx.DiGraph) -> tuple[list[Any], np.ndarray]:
             dwell = _NO_TIME
         all_ts = [float(t) for t in in_ts + out_ts]
         span = (max(all_ts) - min(all_ts)) if len(all_ts) >= 2 else _NO_TIME
-        cv = (float(np.std(out_amt)) / float(np.mean(out_amt))) if len(out_amt) >= 2 else 1.0
+        # 全是 0 元轉出（TRON 上常見的粉塵轉帳）時平均為 0，離散度沒有意義，視同沒有資訊
+        cv = float(np.std(out_amt) / np.mean(out_amt)) if len(out_amt) >= 2 and total_out else 1.0
         rows.append(
             [
                 np.log1p(len({u for u, _, _ in ins})),

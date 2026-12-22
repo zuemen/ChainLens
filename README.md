@@ -12,7 +12,7 @@ ChainLens 以社會網路分析（SNA）與洗錢圖樣偵測虛擬資產詐騙�
 
 **三條線分清楚：**
 - **即時出金審查**（API `/screen`、網站、Streamlit）＝**雙引擎**：規則引擎（洗錢圖樣規則＋SNA 結構分數＋資金路徑風險傳導）＋ **GNN 模型（GraphSAGE＋reverse message passing，純 numpy 推論，可跑在 serverless）**。GNN 判定 ≥ 0.70 且規則放行時，只能把「放行」升為「加強審查」，不能單獨暫緩、也不能降級；暫緩必須有可稽核的證據鏈與 STR 草稿，最後由法遵人員決定（`chainlens/explain/screening.py` 的 `MODEL_ESCALATE_THRESHOLD`）。
-- **GNN 即時模型的訓練資料是隨機化的合成劇本圖**（`chainlens/models/train_structural.py`），只看任何交易圖都算得出的結構特徵、不看地址名稱；**尚未在真實標註資料上驗證**。
+- **GNN 即時模型的訓練資料是隨機化的合成劇本圖**（`chainlens/models/train_structural.py`），只看任何交易圖都算得出的結構特徵、不看地址名稱；**在真實地址上的鑑別力很弱（AUC 0.59，見下方「真實地址實測」）**。
 - **Elliptic GCN／GraphSAGE**＝在 Elliptic 公開資料集上的**離線研究基準**（165 維交易特徵、PyTorch Geometric），與即時模型分開；下方「模型指標」即此基準。
 
 ## 系統架構
@@ -98,6 +98,22 @@ uv run python -m chainlens.models.train --model rf          # Random Forest 基�
 uv run python -m chainlens.models.train --model sage-rmp    # GraphSAGE + reverse message passing（AAAI 2024 Multi-GNN）
 uv run python -m chainlens.models.train --model sage --loss focal   # Focal Loss 處理極度不平衡
 ```
+
+## 真實地址實測（2026-12-22）
+
+凍結組：Tether 在 2026-06-16～12-21 凍結的 TRON 地址隨機抽 110 個，**只看凍結前的轉帳**。對照組：同一時間前 0～7 天內，隨機一筆 1,000 USDT 以上轉帳的收款地址 110 個。排除金額異常與當機的 6 個後，剩 107 對 107。AUC 0.5 等於丟銅板。
+
+| 方法 | AUC（95% 信賴區間） |
+| :-- | :-- |
+| 規則引擎總分 | 0.37（0.30–0.44） |
+| GNN（合成劇本圖訓練） | 0.59（0.50–0.68） |
+| 隨機森林，17 個收付行為數字，照日期分組交叉驗證 | **0.87（0.82–0.92）** |
+| 上線的行為相似度（邏輯迴歸，只用公開標註訓練），低頻地址 116 個 | **0.90（0.83–0.96）** |
+
+- 規則引擎會把 81% 的一般地址判成「暫緩」，後來被凍結的只有 55%：一般活躍地址幾乎都符合「多個來源匯入」。所以**規則與 GNN 分數在真實地址上只用來看結構，不能判斷好壞**。
+- 行為相似度以 0.8 為界時，在低頻地址上抓到 78%，誤報 14%。最近 200 筆已滿的地址不給分數。
+- **限制**：凍結不等於詐騙，也不等於台灣的詐騙；凍結偏向大額地址；樣本小、只有 TRON USDT；對照組可能混有尚未被發現的地址。
+- 訓練資料：Muhammad, Alsafi & Iqbal (2026)，[Zenodo 24031003](https://zenodo.org/records/24031003)，CC BY 4.0。腳本在 [`research/real_labels_2026-12-22/`](research/real_labels_2026-12-22/)。
 
 ## 研究基礎與 Roadmap
 
@@ -242,7 +258,7 @@ docker run -p 8501:8000 -e PORT=8000 chainlens \
 
 本專案為學術研究與競賽展示用途，風險分數與調查敘事僅供參考，**不構成投資建議、法律意見或合規判定**。實際法遵決策請諮詢專業人士並遵循主管機關規範。
 
-公開 Demo 站停用 TRON 即時查詢，所有情境（含 `TOtcOut01`、`TRelay03` 等地址名）皆為合成劇本；GNN 即時模型在合成劇本圖上訓練與測試，尚未在真實標註資料上驗證。
+公開 Demo 站的「查真實地址」頁會即時讀 TRON 公開資料，只給名單、凍結事實與研究訊號；工作台不開放即時查詢。所有情境（含 `TOtcOut01`、`TRelay03` 等地址名）皆為合成劇本；GNN 即時模型在合成劇本圖上訓練，真實地址實測結果見「真實地址實測」。
 
 ## License
 

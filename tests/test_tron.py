@@ -19,6 +19,16 @@ def test_parse_transfers() -> None:
                 "block_timestamp": 1750000000000,
                 "token_info": {"symbol": "USDT", "decimals": 6},
             },
+            # 授權（Approval）不是轉帳：無上限授權的 value 是 2**256-1，算進來金額會爆掉
+            {
+                "transaction_id": "approve1",
+                "type": "Approval",
+                "from": "TAlice",
+                "to": "TSpender",
+                "value": str(2**256 - 1),
+                "block_timestamp": 1750000000000,
+                "token_info": {"symbol": "USDT", "decimals": 6},
+            },
             # 格式錯誤的紀錄應被略過
             {"from": "TBob", "to": "TCarol", "value": "bad", "block_timestamp": 1},
         ]
@@ -46,6 +56,13 @@ def test_two_hop_dedupes_overlapping_transfers(
     monkeypatch.setattr(tron, "_fetch_transfers", fake_fetch)
     g = tron.fetch_two_hop_graph("TCenter", cache_dir=tmp_path)
     assert g["TCenter"]["TPeer"]["amount"] == 10.0  # 而非 20.0
+
+
+def test_dedupe_keeps_batch_payment_in_one_transaction() -> None:
+    """一筆交易同時付給兩個人：兩筆都要留；完全相同的那筆只留一次。"""
+    first = {"tx_id": "t1", "from": "TPay", "to": "TA", "amount": 5.0, "timestamp": 100}
+    second = {**first, "to": "TB"}
+    assert tron._dedupe_transfers([first, second, dict(first)]) == [first, second]
 
 
 def test_fetch_rejects_unsafe_address(tmp_path: Path) -> None:

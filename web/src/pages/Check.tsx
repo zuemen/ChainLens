@@ -219,7 +219,13 @@ function ModelPanel({ result }: { result: LookupResult }) {
           <p className="border border-l-4 border-line bg-surface-2 p-3 text-sm leading-relaxed" style={{ borderLeftColor: 'var(--color-model)' }}>
             {t(model.caveat_zh, model.caveat_en)}
           </p>
-          <div className="grid grid-cols-2 gap-3 border-y border-line py-4">
+          <div className="grid gap-3 border-y border-line py-4 sm:grid-cols-3">
+            <div>
+              <div className="text-xs text-muted">{t('行為相似度・像不像過去被凍結的地址', 'Behaviour similarity to previously frozen addresses')}</div>
+              <div className="big-num mt-1 text-4xl">
+                {model.behaviour_score == null ? '—' : model.behaviour_score.toFixed(2)}
+              </div>
+            </div>
             <div>
               <div className="text-xs text-muted">{t('規則引擎・結構分數', 'Rule engine · structural score')}</div>
               <div className="big-num mt-1 text-4xl">{model.rule_score?.toFixed(2)}</div>

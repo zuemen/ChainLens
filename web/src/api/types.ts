@@ -199,6 +199,7 @@ export interface LookupModel {
   self_score?: number
   association_score?: number
   gnn_score?: number | null
+  behaviour_score?: number | null
   gnn_facts_zh?: string[]
   gnn_facts_en?: string[]
   signals_zh?: string[]

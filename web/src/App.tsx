@@ -134,8 +134,8 @@ export default function App() {
             <div className="text-base font-bold text-text">{t('鏈鏡 ChainLens', 'ChainLens')}</div>
             <p>
               {t(
-                '研究用途，非投資或法律建議。出金審查 Demo 情境為合成劇本資料；GNN 模型尚未用真實標註資料驗證；尚無商業客戶。',
-                'For research only — not investment or legal advice. Screening demo scenarios use synthetic data; the GNN model has not been validated on real labelled data; there are no commercial clients yet.',
+                '研究用途，非投資或法律建議。出金審查 Demo 情境為合成劇本資料；GNN 模型在 214 個真實地址上鑑別力很弱（AUC 0.59）；尚無商業客戶。',
+                'For research only — not investment or legal advice. Screening demo scenarios use synthetic data; on 214 real addresses the GNN model separated frozen from ordinary only weakly (AUC 0.59); there are no commercial clients yet.',
               )}
             </p>
           </div>

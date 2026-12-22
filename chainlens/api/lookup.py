@@ -4,7 +4,8 @@
 1. 事實：OFAC SDN 名單快照、穩定幣發行商凍結狀態（鏈上即時讀取），每項附來源與日期。
 2. 模型訊號：只支援 TRON USDT。TronGrid 即時抓該地址與最多 8 個對手方的 USDT 進出轉帳，
    跑規則引擎與 GNN 結構模型。
-   這是研究原型、未用真實資料驗證，不是對該地址的指控；不產生「暫緩／放行」處置。
+   另附行為相似度（以公開凍結標註訓練，實測數字見 README）。
+   這是研究原型，不是對該地址的指控；不產生「暫緩／放行」處置。
 真實地址一律不用「洗錢」「詐騙」等字眼下結論（劇本情境的 /screen 不受影響）。
 
 防濫用：每 IP 限速（main.py）、結果快取、同時進行的即時查詢數上限、抓圖時限
@@ -13,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -20,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
+import numpy as np
 
 from chainlens.api.serialize import graph_to_json
 from chainlens.data import facts, tron
@@ -31,7 +34,7 @@ from chainlens.explain.screening import (
     find_risky_associations,
     model_opinion,
 )
-from chainlens.models.structural import default_model
+from chainlens.models.structural import WEIGHTS_PATH, default_model
 
 # 抓圖時限：TronGrid 匿名模式每次請求另延遲 0.5 秒；28 秒後停止抓第 2 階（單次請求最長 15 秒），
 # 留時間跑分析，整體落在 Vercel 函式 60 秒上限內
@@ -44,18 +47,27 @@ _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _cache_lock = threading.Lock()
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
+# 行為模型：邏輯迴歸，用公開的真實凍結標註訓練（來源與實測數字在權重檔 meta）。
+# 交易太頻繁的地址（最近 200 筆已滿）看到的只是片段，實測誤報高，一律不給分數。
+BEHAVIOUR = json.loads(
+    WEIGHTS_PATH.with_name("behaviour_freeze.json").read_text(encoding="utf-8")
+)
+
 MODEL_CAVEAT_ZH = (
-    "以下是結構訊號，不是對這個地址的指控：規則引擎與 GNN 模型是研究原型，"
-    "GNN 以 240 張合成劇本圖訓練，尚未用真實標註資料驗證。交易所熱錢包、支付服務等"
-    "正常的大流量地址，結構上也常出現集資、分散等圖樣；從交易所提幣的一般地址，"
-    "也會因為上游是熱錢包而分數偏高。"
+    "以下是研究訊號，不是對這個地址的指控。2026-12-22 用 107 個後來被 Tether 凍結的地址與 "
+    "107 個一般收款地址實測：規則引擎總分分不出兩者（AUC 0.37，0.5 等於丟銅板），"
+    "一般地址反而較常得高分；GNN 是 0.59。這兩個分數只用來看結構，不能拿來判斷好壞。"
+    "行為相似度另以公開凍結資料訓練，在 116 個低頻地址上 AUC 0.90，仍會誤報；"
+    "被凍結也不代表做了壞事。"
 )
 MODEL_CAVEAT_EN = (
-    "These are structural signals, not an accusation against this address: the rule engine and "
-    "the GNN model are research prototypes, and the GNN was trained on 240 synthetic scenario "
-    "graphs and has not been validated on real labelled data. Legitimate high-volume addresses "
-    "such as exchange hot wallets and payment services often show collection or fan-out "
-    "patterns too."
+    "These are research signals, not an accusation against this address. On 2026-12-22 we tested "
+    "107 addresses later frozen by Tether against 107 ordinary recipients: the rule-engine score "
+    "could not separate them (AUC 0.37, where 0.5 is a coin flip) and ordinary addresses scored "
+    "higher more often; the GNN reached 0.59. Use both scores to inspect structure only. "
+    "Behaviour similarity is trained on public freeze labels and reached AUC 0.90 on 116 "
+    "low-activity addresses; it still raises false alarms, and being frozen does not prove "
+    "wrongdoing."
 )
 DECISION_NOTE_ZH = "實際處置由法遵人員決定。"
 DECISION_NOTE_EN = "Any actual decision is made by a compliance officer."
@@ -213,8 +225,41 @@ def _model_section(address: str, deadline: float) -> dict[str, Any]:
     model = default_model()
     opinion = model_opinion(g, address, model) if model is not None else None
 
+    # 行為相似度：只用這個地址自己的轉帳，特徵順序照權重檔的 features
+    ins, outs = (
+        [
+            t
+            for _, _, d in edges
+            for t in d.get("transfers") or [(d.get("amount", 0.0), d.get("timestamp") or 0)]
+        ]
+        for edges in (g.in_edges(address, data=True), g.out_edges(address, data=True))
+    )
+    amounts = np.asarray([amount for amount, _ in ins + outs], dtype=float)
+    behaviour: float | None = None
+    if amounts.size < BEHAVIOUR["meta"]["max_transfers"]:
+        raw = [
+            sum(a for a, _ in ins),
+            sum(a for a, _ in outs),
+            len(ins),
+            len(outs),
+            g.in_degree(address),
+            g.out_degree(address),
+            amounts.mean(),
+            amounts.max(),
+            amounts.std(),
+            len({ts // 86_400 for _, ts in ins + outs}),
+        ]
+        x = (np.log1p(raw) - BEHAVIOUR["mean"]) / np.asarray(BEHAVIOUR["std"])
+        behaviour = float(1.0 / (1.0 + np.exp(-(x @ BEHAVIOUR["coef"] + BEHAVIOUR["intercept"]))))
+
     signals: list[str] = []
     signals_en: list[str] = []
+    if behaviour is None:
+        signals.append("這個地址交易太頻繁，只看得到最近 200 筆，行為相似度不適用。")
+        signals_en.append(
+            "This address is too active: only its latest 200 transfers are visible, "
+            "so behaviour similarity does not apply."
+        )
     centered = [h for h in motif_hits if h.center == address]
     member_of = [
         h for h in motif_hits if h.center != address and address in (h.risky_nodes or [])
@@ -249,7 +294,7 @@ def _model_section(address: str, deadline: float) -> dict[str, Any]:
             f"An address {nearest.distance} {hops} upstream ({nearest.risky_node}) matches the "
             f"{names_en} pattern."
         )
-    if not signals:
+    if not (centered or member_of or associations):
         signals.append("在抓到的轉帳裡，沒有地址符合規則引擎的結構圖樣。")
         signals_en.append("No address in the fetched transfers matches a rule-engine pattern.")
 
@@ -269,6 +314,7 @@ def _model_section(address: str, deadline: float) -> dict[str, Any]:
         "self_score": evidence["score"],
         "association_score": round(assoc, 4),
         "gnn_score": opinion["score"] if opinion else None,
+        "behaviour_score": None if behaviour is None else round(behaviour, 4),
         "gnn_facts_zh": opinion["facts_zh"] if opinion else [],
         "gnn_facts_en": opinion["facts_en"] if opinion else [],
         "signals_zh": signals,

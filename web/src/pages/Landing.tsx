@@ -294,8 +294,8 @@ export default function Landing() {
             kicker={t('現況與規劃', 'Status and roadmap')}
             title={t('已經可以操作的，與接下來要做的', 'What works today, and what comes next')}
             lead={t(
-              '示範情境為合成劇本資料；真實地址可查名單、凍結與 TRON 結構訊號；GNN 模型尚未用真實標註資料驗證；尚無商業客戶。原始碼與測試全部公開。',
-              'Demo scenarios use synthetic data; real addresses can be checked against lists, freezes and TRON structural signals; the GNN model has not been validated on real labelled data; there are no commercial clients yet. All source code and tests are public.',
+              '示範情境為合成劇本資料；真實地址可查名單、凍結與 TRON 結構訊號；GNN 模型在 214 個真實地址上鑑別力很弱（AUC 0.59）；尚無商業客戶。原始碼與測試全部公開。',
+              'Demo scenarios use synthetic data; real addresses can be checked against lists, freezes and TRON structural signals; on 214 real addresses the GNN model separated frozen from ordinary only weakly (AUC 0.59); there are no commercial clients yet. All source code and tests are public.',
             )}
           />
           <div className="mt-10 grid gap-10 md:grid-cols-2">

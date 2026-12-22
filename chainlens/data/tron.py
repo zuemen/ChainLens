@@ -24,7 +24,7 @@ RATE_LIMIT_BACKOFF_SECONDS = 1.5  # 遇 HTTP 429 且沒有 Retry-After 時的退
 # 快取目錄可經 CHAINLENS_CACHE_DIR 覆寫（serverless 需指向可寫的 /tmp）
 DEFAULT_CACHE_DIR = Path(os.getenv("CHAINLENS_CACHE_DIR", "data/cache"))
 DEFAULT_CACHE_TTL_SECONDS = 24 * 3600  # 鏈上金流持續變動，快取一天後過期重抓
-CACHE_FORMAT_VERSION = 2  # v2 起帶 tx_id 以去重；舊格式快取一律視為失效
+CACHE_FORMAT_VERSION = 3  # v2 起帶 tx_id 以去重；v3 起排除 Approval；舊格式快取一律視為失效
 
 # TRON 主網地址：T 開頭 Base58（34 字元）
 TRON_ADDRESS_RE = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
@@ -41,6 +41,10 @@ def _parse_transfers(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """TronGrid trc20 回應 → 標準化轉帳列表（金額換算小數、時間戳 ms→s）。"""
     transfers: list[dict[str, Any]] = []
     for item in payload.get("data", []):
+        # 這個端點也會回傳授權（Approval），那不是資金移動；無上限授權的 value 是 2**256-1，
+        # 當成轉帳會讓金額爆掉。沒有 type 欄位的舊回應照舊視為轉帳。
+        if item.get("type", "Transfer") != "Transfer":
+            continue
         token = item.get("token_info") or {}
         try:
             decimals = int(token.get("decimals", 6))
@@ -61,12 +65,13 @@ def _parse_transfers(payload: dict[str, Any]) -> list[dict[str, Any]]:
 def _dedupe_transfers(transfers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """去除跨地址抓取的重複轉帳（center↔neighbor 的同一筆會出現在兩邊的回應）。
 
-    有 tx_id 用 tx_id；缺 tx_id 時退回 (from, to, amount, timestamp) 四元組。
+    同一筆交易可以一次轉給多人（批次付款），所以有 tx_id 時也要連收付雙方與金額一起比；
+    缺 tx_id 時退回 (from, to, amount, timestamp) 四元組。
     """
     seen: set[Any] = set()
     unique: list[dict[str, Any]] = []
     for t in transfers:
-        key = t.get("tx_id") or (t["from"], t["to"], t["amount"], t["timestamp"])
+        key = (t.get("tx_id") or t["timestamp"], t["from"], t["to"], t["amount"])
         if key in seen:
             continue
         seen.add(key)
@@ -111,7 +116,10 @@ def is_rate_limited(exc: BaseException) -> bool:
 
 
 def build_graph_from_transfers(transfers: list[dict[str, Any]]) -> nx.DiGraph:
-    """轉帳列表 → 有向圖；平行轉帳聚合為單邊（金額加總、取最早時間戳）。"""
+    """轉帳列表 → 有向圖；平行轉帳聚合為單邊（金額加總、取最早時間戳）。
+
+    邊上另留 transfers＝[(金額, 時間戳), …] 逐筆明細，給需要筆數與單筆金額的行為模型用。
+    """
     g = nx.DiGraph()
     for t in transfers:
         u, v = t["from"], t["to"]
@@ -119,8 +127,15 @@ def build_graph_from_transfers(transfers: list[dict[str, Any]]) -> nx.DiGraph:
             data = g[u][v]
             data["amount"] += t["amount"]
             data["timestamp"] = min(data["timestamp"], t["timestamp"])
+            data["transfers"].append((t["amount"], t["timestamp"]))
         else:
-            g.add_edge(u, v, amount=t["amount"], timestamp=t["timestamp"])
+            g.add_edge(
+                u,
+                v,
+                amount=t["amount"],
+                timestamp=t["timestamp"],
+                transfers=[(t["amount"], t["timestamp"])],
+            )
     return g
 
 

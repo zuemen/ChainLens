@@ -165,8 +165,8 @@ export const CANNOT_DO: { zh: string; en: string }[] = [
     en: 'Only the latest 200 transfers per address and up to 8 counterparties are fetched; incomplete fetches are marked as partial',
   },
   {
-    zh: 'GNN 模型以 240 張合成劇本圖訓練，尚未用真實標註資料驗證；對真實地址只給結構訊號，不下處置結論',
-    en: 'The GNN model was trained on 240 synthetic scenario graphs and has not been validated on real labelled data; for real addresses it gives structural signals only, never a decision',
+    zh: 'GNN 模型以 240 張合成劇本圖訓練，在真實地址上的鑑別力很弱（AUC 0.59）；對真實地址只給結構訊號，不下處置結論',
+    en: 'The GNN model was trained on 240 synthetic scenario graphs and separates real addresses only weakly (AUC 0.59); for real addresses it gives structural signals only, never a decision',
   },
   {
     zh: '名單未命中不代表沒有風險；目前沒有商業客戶',

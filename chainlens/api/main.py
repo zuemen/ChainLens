@@ -41,7 +41,7 @@ app = FastAPI(
     title="ChainLens API",
     description=(
         "虛擬資產詐騙金流出金審查與風險評分：洗錢圖樣規則＋SNA 結構分數＋資金路徑風險傳導，"
-        "每個判定附結構證據。GNN 模型為 Elliptic 離線研究基準，未接入本 API。"
+        "每個判定附結構證據。真實地址（/lookup）另附行為相似度，只供參考、不下處置結論。"
     ),
     version="0.1.0",
 )

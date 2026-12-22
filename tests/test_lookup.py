@@ -142,6 +142,7 @@ def test_lookup_tron_facts_and_model(monkeypatch: pytest.MonkeyPatch) -> None:
     model = body["model"]
     assert model["available"] and 0 <= model["rule_score"] <= 1
     assert model["gnn_score"] is not None
+    assert 0 <= model["behaviour_score"] <= 1
     assert model["signals_zh"] and model["caveat_zh"]
     roles = {n["id"]: n["role_zh"] for n in model["graph"]["nodes"]}
     assert roles[FROZEN_TRON] == "查詢的地址"
@@ -310,3 +311,38 @@ def test_lookup_member_of_others_pattern_is_not_called_own(monkeypatch: pytest.M
     assert "這個地址本身" not in signals
     assert "own transfers" not in signals_en
     assert "轉帳對象之一" in signals
+
+
+def test_lookup_busy_address_gets_no_behaviour_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    """最近 200 筆已滿的地址只看得到片段：不給行為相似度，並說明原因。"""
+    monkeypatch.setattr(facts, "check_facts", _fake_facts)
+    rows = [
+        {"from": f"TSrc{i:03d}", "to": UNFROZEN_TRON, "amount": 10.0, "timestamp": 86_400 + i}
+        for i in range(200)
+    ]
+    monkeypatch.setattr(
+        tron, "fetch_two_hop_graph", lambda *_, **__: tron.build_graph_from_transfers(rows)
+    )
+    model = client.post("/lookup", json={"address": UNFROZEN_TRON}).json()["model"]
+    assert model["behaviour_score"] is None
+    assert any("行為相似度不適用" in line for line in model["signals_zh"])
+
+
+def test_lookup_large_single_transfer_scores_above_small_activity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """方向檢查：少數大額進出的分數要高於很多小額往來（和真實凍結資料的方向一致）。"""
+    monkeypatch.setattr(facts, "check_facts", _fake_facts)
+    scores = []
+    for count, amount in ((3, 200_000.0), (60, 20.0)):
+        lookup_mod.clear_cache()
+        rows = [
+            {"from": f"TSrc{i:02d}", "to": UNFROZEN_TRON, "amount": amount, "timestamp": 86_400 * i}
+            for i in range(count)
+        ]
+        monkeypatch.setattr(
+            tron, "fetch_two_hop_graph", lambda *_, r=rows, **__: tron.build_graph_from_transfers(r)
+        )
+        body = client.post("/lookup", json={"address": UNFROZEN_TRON}).json()
+        scores.append(body["model"]["behaviour_score"])
+    assert scores[0] > scores[1]

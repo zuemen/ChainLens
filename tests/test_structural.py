@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import networkx as nx
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -126,3 +128,13 @@ def test_screen_returns_counterfactual_only_for_labeled_graph() -> None:
     assert cf["decision"] == "block" and cf["affected_nodes"] == 30
     r = client.post("/screen", json={"target": "TOtcOut01", "amount_usdt": 500_000})
     assert r.json()["counterfactual"] is None
+
+
+def test_zero_amount_outflows_do_not_crash() -> None:
+    """兩條以上 0 元轉出（TRON 常見的粉塵轉帳）：離散度視同沒有資訊，不得除以 0。"""
+    g = nx.DiGraph()
+    g.add_edge("TDust", "TA", amount=0.0, timestamp=1)
+    g.add_edge("TDust", "TB", amount=0.0, timestamp=2)
+    nodes, raw = node_features(g)
+    assert np.isfinite(raw).all()
+    assert raw[nodes.index("TDust")][11] == 1.0
