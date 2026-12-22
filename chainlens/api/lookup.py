@@ -58,7 +58,7 @@ MODEL_CAVEAT_ZH = (
     "107 個一般收款地址實測：規則引擎總分分不出兩者（AUC 0.37，0.5 等於丟銅板），"
     "一般地址反而較常得高分；GNN 是 0.59。這兩個分數只用來看結構，不能拿來判斷好壞。"
     "行為相似度另以公開凍結資料訓練，在 116 個低頻地址上 AUC 0.90，但只看單筆最大金額也有 0.86，"
-    "還不能證明模型比較好，也會誤報；"
+    "還不能證明模型比較好；0.8 以上時，一般地址約 7 個有 1 個也會這樣。兩組樣本不同，不能直接互比；"
     "被凍結也不代表做了壞事。"
 )
 MODEL_CAVEAT_EN = (
@@ -68,7 +68,8 @@ MODEL_CAVEAT_EN = (
     "higher more often; the GNN reached 0.59. Use both scores to inspect structure only. "
     "Behaviour similarity is trained on public freeze labels and reached AUC 0.90 on 116 "
     "low-activity addresses, but largest single transfer alone reaches 0.86, so the model is not "
-    "proven better; it still raises false alarms, and being frozen does not prove "
+    "proven better; at 0.8 or above, about 1 in 7 ordinary addresses also score this high. The two "
+    "samples differ, so these numbers are not directly comparable. Being frozen does not prove "
     "wrongdoing."
 )
 DECISION_NOTE_ZH = "實際處置由法遵人員決定。"
@@ -238,7 +239,8 @@ def _model_section(address: str, deadline: float) -> dict[str, Any]:
     )
     amounts = np.asarray([amount for amount, _ in ins + outs], dtype=float)
     behaviour: float | None = None
-    if amounts.size < BEHAVIOUR["meta"]["max_transfers"]:
+    stamps = [ts for _, ts in ins + outs]
+    if amounts.size < BEHAVIOUR["meta"]["max_transfers"] and not g.graph.get("center_page_full"):
         raw = [
             sum(a for a, _ in ins),
             sum(a for a, _ in outs),
@@ -248,8 +250,9 @@ def _model_section(address: str, deadline: float) -> dict[str, Any]:
             g.out_degree(address),
             amounts.mean(),
             amounts.max(),
-            amounts.std(),
-            len({ts // 86_400 for _, ts in ins + outs}),
+            # 定義要和訓練資料一致：樣本標準差（n−1）、首筆到末筆的天數
+            amounts.std(ddof=1) if amounts.size > 1 else 0.0,
+            (max(stamps) - min(stamps)) / 86_400,
         ]
         x = (np.log1p(raw) - BEHAVIOUR["mean"]) / np.asarray(BEHAVIOUR["std"])
         behaviour = float(1.0 / (1.0 + np.exp(-(x @ BEHAVIOUR["coef"] + BEHAVIOUR["intercept"]))))

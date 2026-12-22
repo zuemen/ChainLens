@@ -5,11 +5,11 @@
   "n_train": 6286,
   "max_transfers": 200,
   "test_auc_public": 0.963,
-  "test_auc_own": 0.904,
+  "test_auc_own": 0.902,
   "n_own": 116,
   "own_ci95": [
-   0.827,
-   0.963
+   0.825,
+   0.961
   ]
  },
  "features": [

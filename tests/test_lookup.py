@@ -328,6 +328,36 @@ def test_lookup_busy_address_gets_no_behaviour_score(monkeypatch: pytest.MonkeyP
     assert any("行為相似度不適用" in line for line in model["signals_zh"])
 
 
+def test_lookup_full_page_with_approval_gets_no_behaviour_score(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """整頁抓滿 200 筆、其中 1 筆是授權：濾掉後剩 199 筆，仍然不是完整紀錄，不給分。"""
+    monkeypatch.setattr(facts, "check_facts", _fake_facts)
+    data = [
+        {
+            "transaction_id": f"t{i}",
+            "from": f"TSrc{i:03d}",
+            "to": UNFROZEN_TRON,
+            "value": "10000000",
+            "block_timestamp": 86_400_000 + i,
+            "type": "Approval" if i == 0 else "Transfer",
+        }
+        for i in range(200)
+    ]
+
+    def fake_get(self: httpx.Client, url: str, **_: Any) -> httpx.Response:
+        rows = data if UNFROZEN_TRON in url else []
+        return httpx.Response(200, json={"data": rows}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.Client, "get", fake_get)
+    monkeypatch.setattr(tron, "ANON_DELAY_SECONDS", 0)
+    g = tron.fetch_two_hop_graph(UNFROZEN_TRON, cache_dir=None)
+    assert g.graph["center_page_full"] is True
+    monkeypatch.setattr(tron, "fetch_two_hop_graph", lambda *_, **__: g)
+    model = client.post("/lookup", json={"address": UNFROZEN_TRON}).json()["model"]
+    assert model["behaviour_score"] is None
+
+
 def test_lookup_large_single_transfer_scores_above_small_activity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

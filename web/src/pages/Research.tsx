@@ -156,8 +156,8 @@ export default function Research() {
             <div className="font-bold text-signal">{t('真實地址實測：很弱', 'Tested on real addresses: weak')}</div>
             <p className="mt-1 text-muted">
               {t(
-                '2026-12-22 用 107 個後來被凍結的地址與 107 個一般地址實測，GNN 的 AUC 只有 0.59，規則總分 0.37（0.5 是丟銅板）；只看地址自己的收付行為，交叉驗證有 0.87。所以真實地址改看行為相似度，圖只負責說明，人做最後決定。',
-                "On 2026-12-22 we tested 107 later-frozen and 107 ordinary addresses: the GNN reached AUC 0.59 and the rule score 0.37 (0.5 is a coin flip), while an address's own payment behaviour reached 0.87 in cross-validation. Real addresses now use behaviour similarity, the graph only explains, and a person makes the final call.",
+                '2026-12-22 用 107 個後來被凍結的地址與 107 個一般地址實測，GNN 的 AUC 只有 0.59，規則總分 0.37（0.5 是丟銅板）。上線的行為相似度在其中 116 個低頻地址是 0.90，但只看單筆最大金額也有 0.86，差距可能是巧合。所以分數只當參考，圖只負責說明，人做最後決定。',
+                "On 2026-12-22 we tested 107 later-frozen and 107 ordinary addresses: the GNN reached AUC 0.59 and the rule score 0.37 (0.5 is a coin flip). The deployed behaviour similarity reached 0.90 on 116 low-activity addresses, but largest single transfer alone reached 0.86, so the gap may be chance. Scores are for reference only, the graph only explains, and a person makes the final call.",
               )}
             </p>
           </li>

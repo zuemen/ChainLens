@@ -52,7 +52,7 @@ const DONE = [
 ]
 
 const ROADMAP = [
-  { zh: 'GNN 模型以真實標註資料驗證', en: 'Validate the GNN model on real labelled data' },
+  { zh: '換一批真實地址重測行為相似度', en: 'Re-test behaviour similarity on a fresh set of real addresses' },
   { zh: '判定證據持久化稽核留存', en: 'Persist decision evidence for audit' },
   { zh: '跨實例限流與混幣服務偵測', en: 'Cross-instance rate limiting and mixer detection' },
   { zh: '以太坊／比特幣金流圖（以太坊目前只做名單與凍結比對）', en: 'Ethereum / Bitcoin flow graphs (Ethereum currently gets list and freeze checks only)' },

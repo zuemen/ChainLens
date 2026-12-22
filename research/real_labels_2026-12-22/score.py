@@ -14,7 +14,6 @@ def feat(a, c):
     o = [t for t in c if t[1] == a]
     v = np.array([t[3] for t in c])
     iv = np.array([t[3] for t in i]) if i else np.zeros(1)
-    days = {t[4] // 86400 for t in c}
     span = max(1, (max(t[4] for t in c) - min(t[4] for t in c)) / 86400)
     I = sum(t[3] for t in i)
     O = sum(t[3] for t in o)
@@ -30,8 +29,8 @@ def feat(a, c):
         mean_tx=v.mean(),
         median_tx=np.median(v),
         max_tx=v.max(),
-        std_tx=v.std(),
-        active_days=len(days),
+        std_tx=v.std(ddof=1) if len(v) > 1 else 0.0,  # 和公開訓練資料同定義
+        active_days=(max(t[4] for t in c) - min(t[4] for t in c)) / 86400,  # 首筆到末筆
         tx_per_day=len(c) / span,
         dust_in=int((iv < 1).sum()) if i else 0,
         dust_in_frac=float((iv < 1).mean()) if i else 0,

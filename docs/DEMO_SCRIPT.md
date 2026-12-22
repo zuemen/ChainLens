@@ -73,7 +73,7 @@ make app   # 或 streamlit run chainlens/app/workbench.py
 
 評審若質疑誤報率，切換目標為 `TNormalUser01`（正常用戶）再按一次：
 
-> 「同一套引擎，正常地址風險 0.10，放行。結構偵測不是寧可錯殺。」
+> 「在這個合成情境裡，正常地址風險 0.10，放行。換成真實地址，規則會把 81% 的一般地址也判成暫緩，所以真實查詢只給結構訊號，不下結論。」
 
 ## 預期 QA 與回應要點
 
@@ -81,5 +81,5 @@ make app   # 或 streamlit run chainlens/app/workbench.py
 |---|---|
 | 資料是真的嗎？ | 劇本圖為合成資料，比例與時間節奏參照 165 公開案例之假投資出金模式；工作台另有「金流圖譜工作台」模式可抓 TRON 主網真實地址 2-hop 圖 |
 | 閾值怎麼定？ | 0.7/0.4 為 Demo 預設；正式部署依業者風險胃納與歷史誤報率校準，並支援分層處置 |
-| 和 GNN 的關係？ | 本 Demo 展示規則＋關聯層；GNN 分數以 noisy-or 併入同一融合公式（`screening.py`），Elliptic 基準見 RESEARCH.md |
+| 和 GNN 的關係？ | 本 Demo 展示規則＋關聯層；GNN 只能把放行升級為加強審查，不能降級（`screening.py`），Elliptic 基準見 RESEARCH.md |
 | 誤報怎麼辦？ | 決策是「暫緩＋人工審查」而非直接拒絕；STR 草稿即為人工審查的起點，人在迴路中 |

@@ -19,12 +19,14 @@ import networkx as nx
 
 USDT_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"  # TRON 主網 USDT
 BASE_URL = "https://api.trongrid.io/v1/accounts/{address}/transactions/trc20"
+PAGE_LIMIT = 200  # TronGrid 單頁上限
 ANON_DELAY_SECONDS = 0.5  # 無 API key 時的匿名限速延遲
 RATE_LIMIT_BACKOFF_SECONDS = 1.5  # 遇 HTTP 429 且沒有 Retry-After 時的退避秒數
 # 快取目錄可經 CHAINLENS_CACHE_DIR 覆寫（serverless 需指向可寫的 /tmp）
 DEFAULT_CACHE_DIR = Path(os.getenv("CHAINLENS_CACHE_DIR", "data/cache"))
 DEFAULT_CACHE_TTL_SECONDS = 24 * 3600  # 鏈上金流持續變動，快取一天後過期重抓
-CACHE_FORMAT_VERSION = 3  # v2 起帶 tx_id 以去重；v3 起排除 Approval；舊格式快取一律視為失效
+# v2 起帶 tx_id 以去重；v3 起排除 Approval；v4 起記中心頁是否抓滿；
+CACHE_FORMAT_VERSION = 4  # 舊格式快取一律視為失效
 
 # TRON 主網地址：T 開頭 Base58（34 字元）
 TRON_ADDRESS_RE = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
@@ -89,7 +91,11 @@ def _fetch_transfers(
     for attempt in range(2):
         response = client.get(
             BASE_URL.format(address=address),
-            params={"only_confirmed": "true", "limit": 200, "contract_address": USDT_CONTRACT},
+            params={
+                "only_confirmed": "true",
+                "limit": PAGE_LIMIT,
+                "contract_address": USDT_CONTRACT,
+            },
             headers=headers,
             timeout=15.0,
         )
@@ -98,7 +104,13 @@ def _fetch_transfers(
         # TronGrid 限流：照 Retry-After（上限 3 秒）退避後重試一次，仍 429 就交給呼叫端
         time.sleep(_retry_after_seconds(response))
     response.raise_for_status()
-    return _parse_transfers(response.json())
+    payload = response.json()
+    transfers = _parse_transfers(payload)
+    # 用「原始回應筆數」判斷這一頁有沒有滿：濾掉授權後再數，會把抓滿的頁誤認成看完整了
+    if len(payload.get("data", [])) >= PAGE_LIMIT:
+        for t in transfers:
+            t["page_full"] = True
+    return transfers
 
 
 def _retry_after_seconds(response: httpx.Response) -> float:
@@ -195,7 +207,10 @@ def fetch_two_hop_graph(
                     partial = True
                     break
                 try:
-                    transfers.extend(_fetch_transfers(peer, api_key, client))
+                    # page_full 只代表中心地址那一頁；對手方的頁滿不滿與它無關
+                    transfers.extend(
+                        {**t, "page_full": False} for t in _fetch_transfers(peer, api_key, client)
+                    )
                 except httpx.HTTPError as exc:
                     if deadline is None:
                         raise
@@ -222,6 +237,7 @@ def fetch_two_hop_graph(
     g = build_graph_from_transfers(transfers)
     g.graph["center"] = address
     g.graph["partial"] = partial
+    g.graph["center_page_full"] = any(t.get("page_full") for t in transfers)
     g.graph["neighbors_fetched"] = fetched
     g.graph["neighbors_total"] = total
     g.graph["skipped"] = skipped
