@@ -355,8 +355,8 @@ def screen_withdrawal(
     combined = 1 − (1 − 自身結構分數) × (1 − 關聯分數)：
     兩訊號互補——自身乾淨但上游髒（本劇本主角）或自身即為樞紐，皆可攔截。
 
-    target 不在圖中（全新地址、鏈上無交易紀錄——最常見的正常出金）時，
-    回傳 insufficient_data 的放行結果而非拋錯。
+    target 不在圖中（全新地址、鏈上無交易紀錄：正常出金常見，被騙款項也常見）時，
+    回傳 insufficient_data 並交人工確認，不拋錯、也不放行（查無紀錄不等於安全）。
 
     pipeline 傳入已算好的 run_pipeline 結果時直接重用，供同一張圖上還要
     產生圖譜 JSON 的呼叫端（API /screen）避免重算。
@@ -372,26 +372,27 @@ def screen_withdrawal(
             "risk_score": 0.0,
             "self_score": 0.0,
             "association_score": 0.0,
-            "decision": "pass",
-            "decision_zh": _DECISION_ZH["pass"],
-            "decision_en": _DECISION_EN["pass"],
+            "decision": "review",
+            "decision_zh": "資料不足，不能據此放行——請人工確認",
+            "decision_en": "Insufficient data — do not release on this result; review manually",
             "insufficient_data": True,
             "narrative_zh": (
                 f"出金目標地址 {target}（申請金額 {amount_usdt:,.0f} USDT）"
                 "鏈上查無交易紀錄（全新地址或無 USDT 歷史），無結構證據可供評估，"
-                f"建議{_DECISION_ZH['pass']}；如有其他風險情資請併同人工判斷。"
+                "查無紀錄不等於安全：被騙款項也常轉往全新地址。"
+                "請人工確認開戶天數、入金後多久提領，以及是否有其他客戶轉到同一地址。"
             ),
             "narrative_en": (
                 f"Destination {target} (requested {amount_usdt:,.0f} USDT) has no on-chain "
                 "history (a fresh address or no USDT activity), so there is no structural evidence "
-                "to assess. Recommended action: release; "
-                "weigh any other risk intelligence manually."
+                "to assess. No history does not mean safe. Review manually: account age, time "
+                "between deposit and withdrawal, and whether other customers used the same address."
             ),
             "associations": [],
             "evidence": None,
             "str_draft_zh": None,
             "str_draft_en": None,
-            "rule_decision": "pass",
+            "rule_decision": "review",
             "model": None,
             "model_escalated": False,
         }

@@ -85,7 +85,7 @@ function FactsPanel({ result }: { result: LookupResult }) {
       ? t('部分來源無法確認', "Some sources couldn't be confirmed")
       : t('名單與凍結皆未命中', 'No list or freeze match')
   return (
-    <Panel kicker={t('① 事實・名單與凍結', '① Facts · lists and freezes')} title={title} accent={anyHit ? 'var(--color-signal)' : 'var(--color-pass)'}>
+    <Panel kicker={t('① 事實・名單與凍結', '① Facts · lists and freezes')} title={title} accent={anyHit ? 'var(--color-signal)' : unread.length ? 'var(--color-review)' : 'var(--color-pass)'}>
       <p className="text-sm leading-relaxed text-muted">
         {t('以下是可查證的事實，每一項附來源與日期。', 'These are verifiable facts, each with its source and date.')}
         {!anyHit &&
