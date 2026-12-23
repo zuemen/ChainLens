@@ -11,6 +11,32 @@ from typing import Any
 
 import networkx as nx
 
+# 圖樣 → FATF《Virtual Assets Red Flag Indicators of ML/TF》（2020-09）的指標，只供參考。
+# fatf-gafi.org 不允許自動讀取；類別、文字與頁碼依諾魯司法部轉載的條文核對
+#（justice.gov.nr〈Virtual Asset Service Provider Policy〉第 8–10 頁，
+# 註明引自 FATF 報告第 5–8 頁）。
+# 對不到的一律寫「未對應」，不硬湊：
+# - fan_out：最接近的「立即轉到多家 VASP」「拆成低於申報門檻的小額」，
+#   本規則沒有檢查收款方是不是 VASP，也沒有檢查門檻。
+# - peeling_chain：六類指標裡沒有這個圖樣。
+FATF_RED_FLAGS: dict[str, tuple[str, str]] = {
+    "fan_in": (
+        "交易型態（所有用戶）：一段時間內多人頻繁轉入同一帳戶（原文第 8 頁）；"
+        "部分對應，鏈上只看得到地址，無法確認是不同的人",
+        "Transaction patterns (all users): frequent transfers to the same account by more than one "
+        "person (p. 8); partial match — on-chain data shows addresses, not persons",
+    ),
+    "gather_scatter": (
+        "交易型態（所有用戶）：多個不相關錢包小額匯入、集中後再轉到其他錢包（原文第 8 頁）；"
+        "部分對應，未檢查金額大小與錢包是否相關",
+        "Transaction patterns (all users): small incoming transfers from many unrelated wallets, "
+        "then moved to another wallet (p. 8); partial match — amount size and wallet "
+        "relationships are not checked",
+    ),
+    "fan_out": ("未對應", "no matching indicator"),
+    "peeling_chain": ("未對應", "no matching indicator"),
+}
+
 
 @dataclass
 class MotifHit:

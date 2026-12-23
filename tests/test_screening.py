@@ -83,6 +83,16 @@ def test_str_draft_contains_evidence_chain():
     assert "TAggregator01" in draft  # 證據鏈需點名風險節點
 
 
+
+def test_str_draft_lists_fatf_red_flags():
+    """草稿逐一列出命中圖樣對應的 FATF 指標；對不到的寫「未對應」，不寫成符合。"""
+    result = screen_withdrawal(load_withdrawal_scenario(), "TOtcOut01", 500_000)
+    draft = result["str_draft_zh"]
+    assert "集資扇入：交易型態（所有用戶）" in draft
+    assert "快速分散：未對應" in draft
+    assert "剝洋蔥鏈：未對應" in draft
+    assert "peeling chain: no matching indicator" in result["str_draft_en"]
+
 def test_screening_target_not_in_graph_returns_insufficient_data():
     """全新地址（鏈上無紀錄）是最常見的正常出金：不得拋錯，應回資料不足並放行。"""
     g = load_withdrawal_scenario()
