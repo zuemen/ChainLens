@@ -84,14 +84,15 @@ def test_str_draft_contains_evidence_chain():
 
 
 def test_screening_target_not_in_graph_returns_insufficient_data():
-    """全新地址（鏈上無紀錄）是最常見的正常出金：不得拋錯，應回資料不足並放行。"""
+    """全新地址（鏈上無紀錄）不得拋錯，應回資料不足並交人工，不能放行。"""
     g = load_withdrawal_scenario()
     result = screen_withdrawal(g, "TBrandNewAddress9999", 10_000)
-    assert result["decision"] == "pass"
+    assert result["decision"] == "review"
     assert result["insufficient_data"] is True
     assert result["risk_score"] == 0.0
     assert result["str_draft_zh"] is None
     assert "查無交易紀錄" in result["narrative_zh"]
+    assert "放行" in result["decision_zh"] and "不能" in result["decision_zh"]
 
 
 def test_victims_not_blocked_by_motif_membership():
