@@ -12,6 +12,15 @@ const METRICS = [
   { model: 'Random Forest', features: RAW, p: 0.907, r: 0.725, f1: 0.806, auc: 0.795 },
 ]
 
+/**
+ * 真實地址實測成績（2026-12-22）。數字與區間照 README〈真實地址實測〉，
+ * 由 research/real_labels_2026-12-22/baseline.py 重算；換一批地址重測時兩邊一起改。
+ */
+const REAL_TEST = [
+  { zh: '上線的行為相似度', en: 'Deployed behaviour similarity', auc: 0.9, lo: 0.83, hi: 0.96, color: 'var(--color-text)' },
+  { zh: '對照：只看單筆最大金額', en: 'Baseline: largest single transfer only', auc: 0.86, lo: 0.79, hi: 0.92, color: 'var(--color-line-strong)' },
+]
+
 const FINDINGS = [
   {
     num: '0.806',
@@ -47,6 +56,7 @@ const FEATURES = [
   { zh: '是否已標註實體', en: 'Labelled entity' },
 ]
 
+const REPO_REAL_TEST_URL = 'https://github.com/zuemen/ChainLens/tree/main/research/real_labels_2026-12-22'
 const REPO_RESEARCH_URL = 'https://github.com/zuemen/ChainLens/blob/main/docs/RESEARCH.md'
 
 const GLOSSARY = [
@@ -91,6 +101,67 @@ export default function Research() {
             ` 載入 checkpoints/ 重算（${RESEARCH_EVAL.generated}）。第 45、46 期非法交易只有 5 筆與 2 筆，波動不具統計意義。`,
             ` from checkpoints/ (${RESEARCH_EVAL.generated}). Periods 45 and 46 have only 5 and 2 illicit transactions, so their swings are not statistically meaningful.`,
           )}
+        </p>
+      </Panel>
+
+      {/* 成績卡：真實地址實測，連同簡單對照一起給 */}
+      <Panel
+        kicker={t('真實地址實測・2026-12-22', 'Real-address test · 2026-12-22')}
+        title={t('成績卡：差距可能只是運氣，不能說模型比較好', 'Report card: the gap may be luck — we cannot say the model is better')}
+        accent="var(--color-signal)"
+      >
+        <div className="grid gap-x-10 gap-y-6 md:grid-cols-[1.3fr_1fr]">
+          <div>
+            <ul className="space-y-5">
+              {REAL_TEST.map((row) => (
+                <li key={row.en}>
+                  <div className="flex items-baseline justify-between gap-4 text-sm">
+                    <span>{t(row.zh, row.en)}</span>
+                    <span className="tabular whitespace-nowrap">
+                      <span className="text-lg font-bold">{row.auc.toFixed(2)}</span>
+                      <span className="text-muted">{t(`（${row.lo.toFixed(2)}–${row.hi.toFixed(2)}）`, ` (${row.lo.toFixed(2)}–${row.hi.toFixed(2)})`)}</span>
+                    </span>
+                  </div>
+                  {/* 橫軸 0.5（丟銅板）到 1.0（全對）；色帶＝95% 區間、直線＝AUC */}
+                  <div className="relative mt-2 h-4 bg-surface-2" aria-hidden="true">
+                    <span className="absolute inset-y-0 opacity-40" style={{ left: `${(row.lo - 0.5) * 200}%`, width: `${(row.hi - row.lo) * 200}%`, backgroundColor: row.color }} />
+                    <span className="absolute inset-y-0 w-1 -translate-x-1/2" style={{ left: `${(row.auc - 0.5) * 200}%`, backgroundColor: row.color }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-1 flex justify-between text-xs text-muted">
+              <span>{t('0.5 丟銅板', '0.5 coin flip')}</span>
+              <span>{t('1.0 全對', '1.0 perfect')}</span>
+            </div>
+            <p className="mt-4 text-sm leading-relaxed">
+              {t(
+                'AUC 是把兩種地址分開的能力。兩者只差 0.04，95% 區間是 −0.03～0.11，包含 0。兩條色帶也大半重疊。',
+                'AUC measures how well the two groups are told apart. The two differ by only 0.04, with a 95% interval of −0.03 to 0.11, which includes 0. The two bands also mostly overlap.',
+              )}
+            </p>
+          </div>
+          <dl className="grid grid-cols-2 content-start gap-x-4 gap-y-5">
+            {[
+              [t('樣本', 'Sample'), '116', t('個地址：後來被凍結 81、一般 35', 'addresses: 81 later frozen, 35 ordinary')],
+              [t('不給分', 'No score given'), '46%', t('214 個裡 98 個交易太頻繁，不給分', '98 of 214 are too active to score')],
+              [t('誤報', 'False alarms'), '14%', t('一般地址 35 個誤判 5 個；95% 區間 6–29%', '5 of 35 ordinary addresses; 95% interval 6–29%')],
+              [t('命中', 'Caught'), '75%', t('凍結地址 81 個抓到 61 個', '61 of 81 frozen addresses')],
+            ].map(([label, value, note]) => (
+              <div key={label}>
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="big-num mt-1 text-2xl">{value}</dd>
+                <dd className="mt-1.5 text-xs leading-relaxed text-muted">{note}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <p className="mt-5 text-xs leading-relaxed text-muted">
+          {t(
+            '誤報與命中以分數 0.8 為界；這條線是看過這批樣本後才定的，數字可能偏樂觀，要換一批地址重測。凍結不等於詐騙。報告方式參考 NIST AI RMF 1.0：附不確定範圍與簡單對照。計算腳本：',
+            'False alarms and catches use a 0.8 cut-off chosen after seeing this sample, so they may be optimistic and need a fresh sample. Frozen does not mean fraudulent. Reporting style follows ideas from NIST AI RMF 1.0: state the uncertainty and a simple baseline. Scripts: ',
+          )}
+          <a href={REPO_REAL_TEST_URL} className="underline underline-offset-4 hover:text-text">research/real_labels_2026-12-22</a>
         </p>
       </Panel>
 
@@ -156,8 +227,8 @@ export default function Research() {
             <div className="font-bold text-signal">{t('真實地址實測：很弱', 'Tested on real addresses: weak')}</div>
             <p className="mt-1 text-muted">
               {t(
-                '2026-12-22 用 107 個後來被凍結的地址與 107 個一般地址實測，GNN 的 AUC 只有 0.59，規則總分 0.37（0.5 是丟銅板）。上線的行為相似度在其中 116 個低頻地址是 0.90，但只看單筆最大金額也有 0.86，差距可能是巧合。所以分數只當參考，圖只負責說明，人做最後決定。',
-                "On 2026-12-22 we tested 107 later-frozen and 107 ordinary addresses: the GNN reached AUC 0.59 and the rule score 0.37 (0.5 is a coin flip). The deployed behaviour similarity reached 0.90 on 116 low-activity addresses, but largest single transfer alone reached 0.86, so the gap may be chance. Scores are for reference only, the graph only explains, and a person makes the final call.",
+                '2026-12-22 用 107 個後來被凍結的地址與 107 個一般地址實測，GNN 的 AUC 只有 0.59，規則總分 0.37（0.5 是丟銅板）。上線的行為相似度見上方成績卡。所以分數只當參考，圖只負責說明，人做最後決定。',
+                "On 2026-12-22 we tested 107 later-frozen and 107 ordinary addresses: the GNN reached AUC 0.59 and the rule score 0.37 (0.5 is a coin flip). For the deployed behaviour similarity, see the report card above. Scores are for reference only, the graph only explains, and a person makes the final call.",
               )}
             </p>
           </li>
