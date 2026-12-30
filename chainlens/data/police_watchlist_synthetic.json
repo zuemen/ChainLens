@@ -1,0 +1,10 @@
+{
+  "note_zh": "合成資料：模擬司法警察機關通報的虛擬資產地址清單，地址全部來自劇本圖，不是任何機關的真實通報。",
+  "note_en": "Synthetic data: a mock list of addresses reported by judicial police. Every address comes from the scenario graph; none is a real report from any agency.",
+  "generated_at": "2026-12-30",
+  "entries": [
+    {"address": "TAggregator01", "report_id": "合成通報-0001", "reported_at": "2025-10-09", "reason_zh": "（合成）多名被害人報案指出的集資主錢包", "reason_en": "(synthetic) collection wallet named in several victim reports"},
+    {"address": "TSupport01", "report_id": "合成通報-0002", "reported_at": "2025-10-09", "reason_zh": "（合成）假客服收款地址", "reason_en": "(synthetic) fake customer-support collection address"},
+    {"address": "TMule03", "report_id": "合成通報-0003", "reported_at": "2025-10-10", "reason_zh": "（合成）車手提領地址", "reason_en": "(synthetic) money-mule cash-out address"}
+  ]
+}

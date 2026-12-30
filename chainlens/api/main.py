@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field, model_validator
 from chainlens.api import lookup as lookup_mod
 from chainlens.api.serialize import graph_to_json, sna_table
 from chainlens.compliance.travel_rule import TravelRuleInfo
+from chainlens.compliance.watchlist import match_watchlist
 from chainlens.data import elliptic, facts, scenario, tron
 from chainlens.explain.evidence import PipelineResult, generate_evidence, run_pipeline
 from chainlens.explain.screening import screen_withdrawal
@@ -293,6 +294,9 @@ def screen(
     result["counterfactual"] = _counterfactual_without_entity_labels(
         g, req.target, req.amount_usdt
     )
+    # 警方通報地址監控（合成清單；虛擬資產服務法第 43 條第 4 項，已公布、尚未施行）
+    # 條文要求持續監控，所以只標示命中、不改處置
+    result["watchlist"] = match_watchlist(g, req.target)
     return result
 
 

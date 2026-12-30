@@ -1352,5 +1352,60 @@
   "TMule03",
   "TOtcOut01"
  ],
- "counterfactual": null
+ "counterfactual": null,
+ "watchlist": {
+  "target_hit": false,
+  "hits": [
+   {
+    "address": "TMule03",
+    "report_id": "合成通報-0003",
+    "reported_at": "2025-10-10",
+    "reason_zh": "（合成）車手提領地址",
+    "reason_en": "(synthetic) money-mule cash-out address",
+    "distance": 1,
+    "path": [
+     "TMule03",
+     "TOtcOut01"
+    ]
+   },
+   {
+    "address": "TAggregator01",
+    "report_id": "合成通報-0001",
+    "reported_at": "2025-10-09",
+    "reason_zh": "（合成）多名被害人報案指出的集資主錢包",
+    "reason_en": "(synthetic) collection wallet named in several victim reports",
+    "distance": 2,
+    "path": [
+     "TAggregator01",
+     "TMule03",
+     "TOtcOut01"
+    ]
+   },
+   {
+    "address": "TSupport01",
+    "report_id": "合成通報-0002",
+    "reported_at": "2025-10-09",
+    "reason_zh": "（合成）假客服收款地址",
+    "reason_en": "(synthetic) fake customer-support collection address",
+    "distance": 3,
+    "path": [
+     "TSupport01",
+     "TAggregator01",
+     "TMule03",
+     "TOtcOut01"
+    ]
+   }
+  ],
+  "max_hops": 4,
+  "list_size": 3,
+  "summary_zh": "上游 1 階的 TMule03 在警方通報清單上（共 3 個命中）；目標地址本身不在清單上。",
+  "summary_en": "TMule03, 1 hop(s) upstream, is on the police-reported list (3 match(es)); the destination itself is not.",
+  "note_zh": "合成資料：模擬司法警察機關通報的虛擬資產地址清單，地址全部來自劇本圖，不是任何機關的真實通報。",
+  "note_en": "Synthetic data: a mock list of addresses reported by judicial police. Every address comes from the scenario graph; none is a real report from any agency.",
+  "law_zh": "《虛擬資產服務法》第 43 條第 4 項",
+  "law_en": "Article 43(4), Virtual Asset Service Act (Taiwan)",
+  "law_url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=G0400163&flno=43",
+  "status_zh": "條文已公布、尚未施行（115 年 7 月 22 日制定公布；施行日期由行政院定之）",
+  "status_en": "Enacted but not yet in force (promulgated 22 July 2026; the Executive Yuan has not set the effective date)"
+ }
 }
