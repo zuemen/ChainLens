@@ -12,6 +12,7 @@ ChainLens 以社會網路分析（SNA）與洗錢圖樣偵測虛擬資產詐騙�
 
 **三條線分清楚：**
 - **即時出金審查**（API `/screen`、網站、Streamlit）＝**雙引擎**：規則引擎（洗錢圖樣規則＋SNA 結構分數＋資金路徑風險傳導）＋ **GNN 模型（GraphSAGE＋reverse message passing，純 numpy 推論，可跑在 serverless）**。GNN 判定 ≥ 0.70 且規則放行時，只能把「放行」升為「加強審查」，不能單獨暫緩、也不能降級；暫緩必須有可稽核的證據鏈與 STR 草稿，最後由法遵人員決定（`chainlens/explain/screening.py` 的 `MODEL_ESCALATE_THRESHOLD`）。
+  - **金額納入分數**：結構分數＝1 −（1 − 自身）×（1 − 關聯），再依申請金額對數加權：綜合＝結構 ×（1 + 0.15 × 金額係數），係數從 1,000 USDT 的 0 到 100 萬 USDT 的 1。只加不減、最多 +15%，且與結構分數成正比，乾淨地址金額再大也不會因此升級。8 個情境的三級處置不變（招牌情境結構 0.73 → 綜合 0.83；`tests/test_amount_weight.py` 鎖定）。
   - **人工確認＋稽核紀錄**（網站出金審查頁）：法遵人員按「核定放行／維持暫緩／退回補件／核定申報（STR）」。系統判定暫緩時放行按鈕停用；加強審查沒填理由不能放行；每個動作寫一列稽核紀錄（時間、情境／地址、系統判定、分數、動作、理由、操作者），可匯出 CSV（UTF-8 BOM）。**示範用：紀錄只存在瀏覽器 localStorage**，不上傳。規則是純函式 `web/src/review/audit.ts`。
   - **STR 草稿**中英文都標「草稿，非官方申報格式」；核定申報後顯示「核定後 2 個營業日」倒數（依《提供虛擬資產服務之事業或人員防制洗錢及打擊資恐辦法》第 12 條第 2 項第 2 款；只跳過週六日，未扣國定假日）。
 - **GNN 即時模型的訓練資料是隨機化的合成劇本圖**（`chainlens/models/train_structural.py`），只看任何交易圖都算得出的結構特徵、不看地址名稱；**在真實地址上的鑑別力很弱（AUC 0.59，見下方「真實地址實測」）**。
@@ -49,7 +50,7 @@ flowchart LR
 ```bash
 git clone https://github.com/zuemen/ChainLens.git && cd ChainLens
 make setup        # uv sync 安裝依賴（需先安裝 uv：pip install uv）
-make test         # pytest 152 項全過（2026-12-30；前端 vitest 另 118 項；不依賴大資料集）
+make test         # pytest 191 項全過（2026-12-30；前端 vitest 另 120 項；不依賴大資料集）
 make api          # FastAPI 於 http://localhost:8000（/docs 看 OpenAPI）
 make app          # Streamlit 工作台（離線可用內建範例圖）
 ```

@@ -13,8 +13,10 @@ describe('SCREENING_SNAPSHOT 形狀驗證', () => {
     expect(SCREENING_SNAPSHOT.amount_usdt).toBe(500000)
   })
 
-  it('三個分數與決策與演示口白一致（0.73 / 0.33 / 0.60 → block）', () => {
-    expect(SCREENING_SNAPSHOT.risk_score).toBe(0.7307)
+  it('分數與決策與演示口白一致（自身 0.33、關聯 0.60 → 結構 0.73 → 金額加權後 0.83 → block）', () => {
+    expect(SCREENING_SNAPSHOT.risk_score).toBe(0.8293)
+    expect(SCREENING_SNAPSHOT.structural_score).toBe(0.7307)
+    expect(SCREENING_SNAPSHOT.amount_uplift).toBe(0.0986)
     expect(SCREENING_SNAPSHOT.self_score).toBe(0.3268)
     expect(SCREENING_SNAPSHOT.association_score).toBe(0.6)
     expect(SCREENING_SNAPSHOT.decision).toBe('block')

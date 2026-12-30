@@ -28,7 +28,8 @@ describe('CaseReplay', () => {
 
   it('分數取自與 API 相同的劇本資料', () => {
     renderReplay()
-    expect(screen.getByText('0.73')).toBeDefined()
+    expect(screen.getByText('0.83')).toBeDefined()
+    expect(screen.getByText('含金額加權 +0.10')).toBeDefined()
     expect(screen.getByText('0.33')).toBeDefined()
     expect(screen.getByText('0.60')).toBeDefined()
   })

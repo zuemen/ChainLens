@@ -257,7 +257,7 @@ export default function Landing() {
             </div>
             <div className="border-l-2 border-model pl-4">
               <div className="font-bold" style={{ color: 'var(--color-model)' }}>{t('模型只升不降', 'The model only escalates')}</div>
-              <p className="mt-1 text-muted">{t('情境七：規則 0.19 放行、模型 0.98 → 加強審查。不能單獨暫緩，不能降級。', "Scenario 7: rules 0.19 release, model 0.98 → enhanced review. It can't hold on its own and can't downgrade.")}</p>
+              <p className="mt-1 text-muted">{t('情境七：規則 0.21 放行、模型 0.98 → 加強審查。不能單獨暫緩，不能降級。', "Scenario 7: rules 0.21 release, model 0.98 → enhanced review. It can't hold on its own and can't downgrade.")}</p>
             </div>
             <div className="border-l-2 border-pass pl-4">
               <div className="font-bold">{t('不誤傷', 'No collateral damage')}</div>

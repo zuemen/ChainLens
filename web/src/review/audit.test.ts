@@ -18,11 +18,11 @@ const blockCase: CaseContext = {
   target: 'TOtcOut01',
   amountUsdt: 500000,
   systemDecision: 'block',
-  riskScore: 0.7307,
+  riskScore: 0.8293,
   modelScore: 0.99,
 }
-const reviewCase: CaseContext = { ...blockCase, scenarioId: 2, target: 'TDownstream01', systemDecision: 'review', riskScore: 0.5321 }
-const passCase: CaseContext = { ...blockCase, scenarioId: 4, target: 'TNormalUser01', systemDecision: 'pass', riskScore: 0.0962, modelScore: null }
+const reviewCase: CaseContext = { ...blockCase, scenarioId: 2, target: 'TDownstream01', systemDecision: 'review', riskScore: 0.6039 }
+const passCase: CaseContext = { ...blockCase, scenarioId: 4, target: 'TNormalUser01', systemDecision: 'pass', riskScore: 0.1092, modelScore: null }
 
 // 2026-12-30 是週三；用本機時區建構，測試與時區無關
 const WED = new Date(2026, 11, 30, 10, 15)
@@ -79,7 +79,7 @@ describe('規則 3：每個動作寫一列稽核紀錄', () => {
     log = recordAction(log, passCase, { action: 'release', reason: '', operator: '李大華' }, new Date(WED.getTime() + 120_000))
     expect(log).toHaveLength(3)
     expect(log.map((e) => e.action)).toEqual(['hold', 'request_info', 'release'])
-    expect(log[0]).toMatchObject({ target: 'TOtcOut01', systemDecision: 'block', riskScore: 0.7307, operator: '王小明', strDeadline: null })
+    expect(log[0]).toMatchObject({ target: 'TOtcOut01', systemDecision: 'block', riskScore: 0.8293, operator: '王小明', strDeadline: null })
     expect(log[0].at).toBe(WED.toISOString())
     expect(new Set(log.map((e) => e.id)).size).toBe(3)
   })
@@ -139,7 +139,7 @@ describe('CSV 匯出', () => {
     expect(body.startsWith('時間（UTC）,情境,地址,')).toBe(true)
     expect(body).toContain('"客戶回覆：""自有錢包"",\n已核對"')
     expect(body).toContain('"王, 小明"')
-    expect(body).toContain(',加強審查,0.53,0.99,核定放行,')
+    expect(body).toContain(',加強審查,0.60,0.99,核定放行,')
     expect(body.endsWith('\r\n')).toBe(true)
     // 以 \r\n 切列（理由內的換行是 \n，被引號包住）
     const lines = body.trimEnd().split('\r\n')

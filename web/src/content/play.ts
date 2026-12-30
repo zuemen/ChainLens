@@ -4,7 +4,7 @@ import { SCENARIOS_FALLBACK } from './scenarios'
 /**
  * 攤位「3 步試玩」：情境一 → 情境七 → 情境四。
  * 揭曉時的分數一律以 POST /screen 即時回傳為準；這裡的 offline 只在 API 連不上時使用，
- * 數值取自本機 API 2026-12-17 實測（與正式站同一份劇本與模型），畫面會標示「離線快照」。
+ * 數值取自本機 API 實測（2026-12-17；綜合分數 2026-12-30 改為金額加權後的值，與 tests/test_amount_weight.py 一致），畫面會標示「離線快照」。
  */
 export interface PlayStep {
   scenarioId: number
@@ -29,7 +29,7 @@ export const PLAY_STEPS: PlayStep[] = [
     takeaway_en:
       "The receiving address is clean and on no blacklist, but two hops upstream sits the fraud ring's collection wallet. A list check alone would release it; ChainLens traces upstream, so it holds.",
     offline: {
-      risk_score: 0.73,
+      risk_score: 0.83,
       model_score: 0.99,
       decision: 'block',
       decision_zh: '暫緩出金並啟動人工審查',
@@ -40,11 +40,11 @@ export const PLAY_STEPS: PlayStep[] = [
   {
     scenarioId: 7,
     takeaway_zh:
-      '快進快出、金額原封不動往下傳，沒有任何寫好的規則命中（規則只有 0.19）。GNN 模型從結構認出它像洗錢中繼（0.98），把「放行」升為「加強審查」，交給人判斷。',
+      '快進快出、金額原封不動往下傳，沒有任何寫好的規則命中（規則只有 0.21）。GNN 模型從結構認出它像洗錢中繼（0.98），把「放行」升為「加強審查」，交給人判斷。',
     takeaway_en:
-      'Funds come in and go straight out, almost untouched, and no written rule fires (the rules score only 0.19). The GNN model recognises the structure of a laundering relay (0.98) and escalates "release" to "enhanced review" for a person to judge.',
+      'Funds come in and go straight out, almost untouched, and no written rule fires (the rules score only 0.21). The GNN model recognises the structure of a laundering relay (0.98) and escalates "release" to "enhanced review" for a person to judge.',
     offline: {
-      risk_score: 0.19,
+      risk_score: 0.21,
       model_score: 0.98,
       decision: 'review',
       decision_zh: '加強審查（EDD）——由 GNN 模型加註',
@@ -59,7 +59,7 @@ export const PLAY_STEPS: PlayStep[] = [
     takeaway_en:
       "This is a victim: the money flowed from them to the fraud ring, not the other way. ChainLens only traces upstream sources of funds, so the victim isn't penalised and the withdrawal is released.",
     offline: {
-      risk_score: 0.26,
+      risk_score: 0.29,
       model_score: 0.08,
       decision: 'pass',
       decision_zh: '予以放行',

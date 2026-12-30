@@ -19,4 +19,5 @@ def test_passing_precomputed_pipeline_gives_identical_result() -> None:
 def test_default_pipeline_argument_keeps_existing_behaviour() -> None:
     g = scenario.load_withdrawal_scenario()
     result = screen_withdrawal(g, "TOtcOut01", 500000.0)
-    assert result["risk_score"] == pytest.approx(0.7307, abs=1e-4)
+    assert result["structural_score"] == pytest.approx(0.7307, abs=1e-4)
+    assert result["risk_score"] == pytest.approx(0.8293, abs=1e-4)

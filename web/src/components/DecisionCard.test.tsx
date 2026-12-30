@@ -13,7 +13,10 @@ const emptyGraph: ScreenResult['graph'] = {
 const blocked: ScreenResult = {
   target: 'TOtcOut01',
   amount_usdt: 500000,
-  risk_score: 0.7307,
+  risk_score: 0.8293,
+  structural_score: 0.7307,
+  amount_factor: 0.8997,
+  amount_uplift: 0.0986,
   self_score: 0.3268,
   association_score: 0.6,
   decision: 'block',
@@ -37,12 +40,15 @@ const blocked: ScreenResult = {
   highlight_path: ['TAggregator01', 'TMule03', 'TOtcOut01'],
 }
 
-/** 情境七：規則放行 0.19，模型 0.98 加註 → 加強審查 */
+/** 情境七：規則放行 0.21，模型 0.98 加註 → 加強審查 */
 const escalated: ScreenResult = {
   ...blocked,
   target: 'TRelay03',
   amount_usdt: 200000,
-  risk_score: 0.1893,
+  risk_score: 0.2111,
+  structural_score: 0.1893,
+  amount_factor: 0.767,
+  amount_uplift: 0.0218,
   self_score: 0.0686,
   association_score: 0.1296,
   decision: 'review',
@@ -81,10 +87,25 @@ const exchangeUser: ScreenResult = {
 describe('DecisionCard 三欄', () => {
   it('規則引擎欄：綜合、自身、關聯三個分數——這是 Demo 的論點', () => {
     render(<DecisionCard result={blocked} />)
-    expect(screen.getByText('0.73')).toBeDefined()
+    expect(screen.getByText('0.83')).toBeDefined()
     expect(screen.getByText('0.33')).toBeDefined()
     expect(screen.getByText('0.60')).toBeDefined()
     expect(screen.getByText(/引擎一/)).toBeDefined()
+  })
+
+  it('規則引擎欄寫出金額加權：結構分數、加了多少、申請金額與公式', () => {
+    render(<DecisionCard result={blocked} />)
+    expect(screen.getByTestId('amount-weight').textContent).toBe('結構 0.73 ＋ 金額加權 0.10（500,000 USDT）')
+    expect(screen.getByText(/只加不減/)).toBeDefined()
+  })
+
+  it('舊版 API 沒有 structural_score 時不顯示金額加權列', () => {
+    const legacy: ScreenResult = { ...blocked, risk_score: 0.7307 }
+    delete legacy.structural_score
+    delete legacy.amount_uplift
+    render(<DecisionCard result={legacy} />)
+    expect(screen.queryByTestId('amount-weight')).toBeNull()
+    expect(screen.getByText('0.73')).toBeDefined()
   })
 
   it('GNN 模型欄：機率、等級與模型看到的結構事實', () => {
@@ -108,7 +129,7 @@ describe('DecisionCard 三欄', () => {
     expect(flow.textContent).toContain('規則放行')
     expect(flow.textContent).toContain('模型加註')
     expect(flow.textContent).toContain('加強審查')
-    expect(screen.getByText('0.19')).toBeDefined()
+    expect(screen.getByText('0.21')).toBeDefined()
     expect(screen.getByText('0.98')).toBeDefined()
     expect(screen.getByText('加強審查（EDD）——由 GNN 模型加註')).toBeDefined()
   })
@@ -119,7 +140,7 @@ describe('DecisionCard 三欄', () => {
   })
 
   it('放行時顯示放行文案', () => {
-    render(<DecisionCard result={{ ...blocked, decision: 'pass', rule_decision: 'pass', decision_zh: '予以放行', risk_score: 0.0962 }} />)
+    render(<DecisionCard result={{ ...blocked, decision: 'pass', rule_decision: 'pass', decision_zh: '予以放行', risk_score: 0.1092 }} />)
     expect(screen.getByText('予以放行')).toBeDefined()
   })
 })

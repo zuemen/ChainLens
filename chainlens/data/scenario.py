@@ -222,7 +222,7 @@ def load_withdrawal_scenario(
     with_relay：情境七——OTC02 之後三個一進一出、快進快出的中繼地址。
     with_exchange_batch：情境八——已標註的交易所熱錢包對 30 名用戶批次出金。
     每個延伸都另開旗標而非直接加進基準圖，是因為多一個節點會改變全圖百分位，
-    招牌情境的 0.73／0.33／0.60 會跟著漂移（已有測試鎖定）。
+    招牌情境的 0.73（結構）／0.33／0.60 會跟著漂移（已有測試鎖定）。
 
     節點屬性：role（英文角色鍵，見 ROLE_ZH）。
     圖屬性：center（集資主錢包）、withdrawal_target、normal_target、

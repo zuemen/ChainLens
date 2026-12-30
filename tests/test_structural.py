@@ -1,6 +1,7 @@
 """GNN 模型（第二引擎）與八個 Demo 情境的鎖定測試。
 
-招牌數字（0.7307／0.5321／0.2577／0.0962）由 test_api_web 鎖定；這裡鎖的是：
+招牌數字（結構 0.7307／0.5321／0.2577／0.0962，金額加權後 0.8293／0.6039／0.2925／0.1092）
+由 test_api_web 與 test_amount_weight 鎖定；這裡鎖的是：
 模型在劇本圖上的區間、模型只能升級不能降級、實體標註排除誤報、情境清單與 API 一致。
 """
 
@@ -64,7 +65,8 @@ def test_signature_numbers_untouched_by_model() -> None:
     g = scenario.load_withdrawal_scenario()
     dual = screen_withdrawal(g, "TOtcOut01", 500_000)
     single = screen_withdrawal(g, "TOtcOut01", 500_000, use_model=False)
-    assert dual["risk_score"] == single["risk_score"] == pytest.approx(0.7307, abs=1e-4)
+    assert dual["risk_score"] == single["risk_score"] == pytest.approx(0.8293, abs=1e-4)
+    assert dual["structural_score"] == pytest.approx(0.7307, abs=1e-4)
     assert dual["self_score"] == pytest.approx(0.33, abs=0.01)
     assert dual["association_score"] == pytest.approx(0.60, abs=1e-4)
     assert dual["decision"] == single["decision"] == "block"
