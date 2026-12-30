@@ -19,6 +19,7 @@ from typing import Any
 
 import networkx as nx
 
+from chainlens.compliance.travel_rule import TravelRuleInfo, check_travel_rule
 from chainlens.explain.evidence import PipelineResult, generate_evidence, run_pipeline
 from chainlens.models.structural import StructuralModel, default_model, node_features
 from chainlens.sna.motifs import FATF_RED_FLAGS, MotifHit
@@ -409,6 +410,7 @@ def screen_withdrawal(
     pipeline: PipelineResult | None = None,
     model: StructuralModel | None = None,
     use_model: bool = True,
+    travel_rule: TravelRuleInfo | None = None,
 ) -> dict[str, Any]:
     """出金審查主流程：SNA 管線 → 目標證據 → 關聯追溯 → noisy-or 融合 → 決策＋STR。
 
@@ -426,9 +428,14 @@ def screen_withdrawal(
     雙引擎：規則引擎給出 rule_decision；GNN 模型（model，預設載入已匯出權重）
     判定 ≥ MODEL_ESCALATE_THRESHOLD 且規則放行時，升為加強審查（model_escalated=True）。
     use_model=False 時完全不諮詢模型（單引擎對照用）。
+
+    travel_rule 給了時另做旅行規則欄位核對（chainlens.compliance.travel_rule）：
+    缺任何必要欄位就把處置改為暫緩（不得執行移轉），與風險分數無關、分數不變；
+    STR 草稿仍只依風險判定產生，欄位缺漏本身不是可疑交易。
     """
+    tr_result = check_travel_rule(travel_rule, amount_usdt) if travel_rule is not None else None
     if target not in g:
-        return {
+        result = {
             "target": str(target),
             "amount_usdt": amount_usdt,
             "risk_score": 0.0,
@@ -461,6 +468,7 @@ def screen_withdrawal(
             "model": None,
             "model_escalated": False,
         }
+        return _apply_travel_rule(result, tr_result)
     sna_df, partition, risk_ratios, motif_hits = (
         pipeline if pipeline is not None else run_pipeline(g)
     )
@@ -562,7 +570,7 @@ def screen_withdrawal(
         else None
     )
 
-    return {
+    result = {
         "target": str(target),
         "amount_usdt": amount_usdt,
         "risk_score": round(combined, 4),
@@ -584,3 +592,18 @@ def screen_withdrawal(
         "str_draft_zh": str_draft,
         "str_draft_en": str_draft_en,
     }
+    return _apply_travel_rule(result, tr_result)
+
+
+def _apply_travel_rule(result: dict[str, Any], tr: dict[str, Any] | None) -> dict[str, Any]:
+    """把旅行規則核對結果併入審查結果：缺漏時處置改為暫緩，分數與 STR 草稿不動。"""
+    result["travel_rule"] = tr
+    result["travel_rule_blocked"] = bool(tr and tr["blocked"])
+    if not result["travel_rule_blocked"]:
+        return result
+    result["decision"] = "block"
+    result["decision_zh"] = "暫緩出金：旅行規則必要資訊缺漏"
+    result["decision_en"] = "Hold withdrawal: travel-rule information missing"
+    result["narrative_zh"] += tr["reason_zh"]
+    result["narrative_en"] += " " + tr["reason_en"]
+    return result

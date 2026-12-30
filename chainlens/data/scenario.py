@@ -204,6 +204,40 @@ SCENARIOS: tuple[dict[str, object], ...] = (
 )
 
 
+# 旅行規則用的收付款人資訊（全部是合成資料，人名與地址都是虛構的）。
+# 轉出人是平台上申請出金的客戶，接收人是出金目標地址的持有人。八個情境都填齊，
+# 所以預設不會因旅行規則被擋；出金審查頁可以清掉欄位，看缺漏時怎麼阻擋。
+_ORIGINATOR_WALLET = "平台客戶帳戶 CUST-{id:04d}（合成）"
+TRAVEL_RULE_INFO: dict[str, dict[str, str]] = {
+    target: {
+        "originator_type": "natural",
+        "originator_name": name,
+        "originator_wallet": _ORIGINATOR_WALLET.format(id=i + 1),
+        "originator_birth_date": birth,
+        "originator_address": f"臺北市中正區合成路 {i + 1} 號（合成）",
+        "beneficiary_type": "natural",
+        "beneficiary_name": beneficiary,
+        "beneficiary_wallet": target,
+        "beneficiary_country": "臺灣",
+        "beneficiary_city": "臺北市",
+    }
+    for i, (target, name, birth, beneficiary) in enumerate(
+        [
+            (WITHDRAWAL_TARGET, "合成客戶甲", "1990-01-01", "合成收款人甲"),
+            (DOWNSTREAM_TARGET, "合成客戶乙", "1985-02-02", "合成收款人乙"),
+            ("TMule03", "合成客戶丙", "1999-03-03", "合成收款人丙"),
+            ("TVictim01", "合成客戶丁", "1962-04-04", "合成客戶丁"),
+            (NORMAL_TARGET, "合成客戶戊", "1978-05-05", "合成客戶戊"),
+            (SPLIT_TARGET, "合成客戶己", "2001-06-06", "合成收款人己"),
+            (RELAY_TARGET, "合成客戶庚", "1993-07-07", "合成收款人庚"),
+            (EXCHANGE_USER_TARGET, "合成客戶辛", "1988-08-08", "合成客戶辛"),
+        ]
+    )
+}
+for _item in SCENARIOS:
+    _item["travel_rule"] = TRAVEL_RULE_INFO[str(_item["target"])]
+
+
 def _add(g: nx.DiGraph, u: str, v: str, amount: float, ts: int) -> None:
     g.add_edge(u, v, amount=amount, timestamp=ts)
 

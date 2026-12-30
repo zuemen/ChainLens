@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from chainlens.api import lookup as lookup_mod
 from chainlens.api.serialize import graph_to_json, sna_table
+from chainlens.compliance.travel_rule import TravelRuleInfo
 from chainlens.data import elliptic, facts, scenario, tron
 from chainlens.explain.evidence import PipelineResult, generate_evidence, run_pipeline
 from chainlens.explain.screening import screen_withdrawal
@@ -151,6 +152,8 @@ class ScreenRequest(BaseModel):
     target: str = Field(max_length=64)
     amount_usdt: float = Field(gt=0)
     request_id: str | None = Field(default=None, max_length=64)
+    # 旅行規則收付款人資訊（合成資料）；不帶時用該情境內建的資料（scenario.TRAVEL_RULE_INFO）
+    travel_rule: TravelRuleInfo | None = None
 
 
 class LookupRequest(BaseModel):
@@ -268,8 +271,14 @@ def screen(
     pipeline: PipelineResult = run_pipeline(g)
     sna_df, partition, risk_ratios, motif_hits = pipeline
 
+    travel_rule = req.travel_rule or TravelRuleInfo(**scenario.TRAVEL_RULE_INFO[req.target])
     result = screen_withdrawal(
-        g, req.target, req.amount_usdt, request_id=req.request_id, pipeline=pipeline
+        g,
+        req.target,
+        req.amount_usdt,
+        request_id=req.request_id,
+        pipeline=pipeline,
+        travel_rule=travel_rule,
     )
     result["graph"] = graph_to_json(
         g,

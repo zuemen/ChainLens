@@ -122,11 +122,51 @@ export interface ScreenResult {
   str_draft_en?: string | null
   /** 目標不在圖中時後端才會帶這個鍵，正常路徑完全沒有此欄位 */
   insufficient_data?: true
+  /** 旅行規則欄位核對；缺漏時 decision 會被改成 block（分數不變）。舊版 API 沒有 */
+  travel_rule?: TravelRuleResult | null
+  travel_rule_blocked?: boolean
   graph: GraphPayload
   highlight_path: string[]
 }
 
 /** GET /scenarios 的每一筆 */
+/** 旅行規則收付款人資訊（合成資料；欄位與後端 chainlens/compliance/travel_rule.py 相同） */
+export interface TravelRuleInfo {
+  originator_type: 'natural' | 'legal'
+  originator_name?: string | null
+  originator_wallet?: string | null
+  originator_birth_date?: string | null
+  originator_address?: string | null
+  originator_official_id?: string | null
+  originator_registered_address?: string | null
+  beneficiary_type: 'natural' | 'legal'
+  beneficiary_name?: string | null
+  beneficiary_wallet?: string | null
+  beneficiary_country?: string | null
+  beneficiary_city?: string | null
+  beneficiary_official_id?: string | null
+}
+
+export interface TravelRuleResult {
+  blocked: boolean
+  amount_twd: number
+  threshold_twd: number
+  over_threshold: boolean
+  required: string[]
+  missing: string[]
+  fields: { key: string; label_zh: string; label_en: string; value: string; ok: boolean }[]
+  reason_zh: string
+  reason_en: string
+  rate: number
+  rate_date: string
+  rate_source_zh: string
+  rate_source_en: string
+  rate_source_url: string
+  law_zh: string
+  law_en: string
+  law_url: string
+}
+
 export interface Scenario {
   id: number
   target: string
@@ -138,6 +178,8 @@ export interface Scenario {
   pain_en?: string
   amount_usdt: number
   expect: Decision
+  /** 情境內建的收付款人資訊（合成）；舊版 API 沒有 */
+  travel_rule?: TravelRuleInfo
 }
 
 export interface SnaRow {
