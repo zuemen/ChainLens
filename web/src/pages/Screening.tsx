@@ -5,15 +5,42 @@ import { SCREENING_SNAPSHOT } from '../api/snapshot'
 import type { Scenario, ScreenResult } from '../api/types'
 import { DecisionCard } from '../components/DecisionCard'
 import { ErrorNotice } from '../components/ErrorNotice'
+import { AuditLog, HumanReview, StrDeadline } from '../components/HumanReview'
 import { Panel } from '../components/Panel'
 import { DECISION_COLOR, DECISION_EN, DECISION_ZH, FOCUS_LAYOUT_IDS, SCENARIOS_FALLBACK } from '../content/scenarios'
 import { FocusGraph } from '../graph/FocusGraph'
 import { MOTIF_EN, MOTIF_ZH } from '../graph/motifs'
 import { ScenarioGraph } from '../graph/ScenarioGraph'
 import { useLang } from '../i18n'
+import {
+  AUDIT_STORAGE_KEY,
+  OPERATOR_STORAGE_KEY,
+  latestReport,
+  parseLog,
+  recordAction,
+  type AuditEntry,
+  type CaseContext,
+  type ReviewAction,
+} from '../review/audit'
 
 /** 證據鏈預設只列最接近的幾條，其餘收合 */
 const EVIDENCE_PREVIEW = 4
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch {
+    // 無痕視窗或被封鎖時只留在記憶體，本次瀏覽仍可操作
+  }
+}
 
 function scenarioFromParam(list: Scenario[], raw: string | null): Scenario {
   const id = Number(raw)
@@ -35,6 +62,26 @@ export default function Screening() {
   const [loading, setLoading] = useState(false)
   const [showAllEvidence, setShowAllEvidence] = useState(false)
   const active = scenarios.find((item) => item.target === target) ?? scenarios[0]
+  // 稽核紀錄與操作者名稱存在這台瀏覽器（示範用；Vercel serverless 沒有資料庫）
+  const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => parseLog(readStorage(AUDIT_STORAGE_KEY)))
+  const [operator, setOperator] = useState(() => readStorage(OPERATOR_STORAGE_KEY) ?? '')
+
+  function changeOperator(value: string) {
+    setOperator(value)
+    writeStorage(OPERATOR_STORAGE_KEY, value)
+  }
+
+  function record(context: CaseContext, action: ReviewAction, reason: string): number {
+    const next = recordAction(auditLog, context, { action, reason, operator }, new Date())
+    setAuditLog(next)
+    writeStorage(AUDIT_STORAGE_KEY, JSON.stringify(next))
+    return next.length
+  }
+
+  function clearAudit() {
+    setAuditLog([])
+    writeStorage(AUDIT_STORAGE_KEY, '[]')
+  }
 
   async function run(nextTarget = target, nextAmount = amount) {
     setLoading(true)
@@ -92,6 +139,18 @@ export default function Screening() {
 
   const shown = result && result.target === target ? result : null
   const strDraft = shown ? t(shown.str_draft_zh, shown.str_draft_en) : null
+  const caseContext: CaseContext | null = shown
+    ? {
+        scenarioId: active.target === shown.target ? active.id : null,
+        scenarioTitle: active.target === shown.target ? t(active.title_zh, active.title_en) : shown.target,
+        target: shown.target,
+        amountUsdt: shown.amount_usdt,
+        systemDecision: shown.decision,
+        riskScore: shown.risk_score,
+        modelScore: shown.model ? shown.model.score : null,
+      }
+    : null
+  const report = shown ? latestReport(auditLog, shown.target) : null
 
   return (
     <div className="space-y-5">
@@ -193,6 +252,18 @@ export default function Screening() {
         <>
           <DecisionCard result={shown} />
 
+          {caseContext && (
+            <HumanReview
+              context={caseContext}
+              operator={operator}
+              onOperatorChange={changeOperator}
+              onRecord={(action, reason) => record(caseContext, action, reason)}
+            />
+          )}
+
+          <AuditLog log={auditLog} onClear={clearAudit} />
+          {!strDraft && report && <StrDeadline report={report} tone="dark" />}
+
           <Panel kicker={t('金流圖', 'Fund-flow graph')} title={t('錢怎麼流到這個地址', 'How the money reached this address')}>
             {FOCUS_LAYOUT_IDS.has(active.id) ? (
               <FocusGraph payload={shown.graph} target={shown.target} highlightPath={shown.highlight_path} />
@@ -241,11 +312,15 @@ export default function Screening() {
                 <div>
                   <div className="paper-muted tabular text-xs">STR DRAFT・{shown.target}</div>
                   <h2 id="str-title" className="text-lg font-black">{t('可疑交易申報（STR）草稿', 'Suspicious transaction report (STR) draft')}</h2>
+                  <p className="mt-1 inline-block border-2 border-current px-2 py-0.5 text-sm font-black" data-testid="str-draft-label">
+                    {t('草稿，非官方申報格式', 'DRAFT — not the official filing format')}
+                  </p>
                 </div>
                 <button type="button" onClick={downloadStr} className="border px-3 py-1 text-sm font-bold">
                   {t('下載草稿（.txt）', 'Download draft (.txt)')}
                 </button>
               </header>
+              <StrDeadline report={report} />
               <pre className="whitespace-pre-wrap text-[13px] leading-8">{strDraft}</pre>
             </section>
           )}

@@ -157,3 +157,17 @@ def test_withdrawal_target_itself_hits_no_motif():
     g = load_withdrawal_scenario()
     hits = detect_all(g)
     assert all(WITHDRAWAL_TARGET not in (h.risky_nodes or [h.center]) for h in hits)
+
+
+def test_str_draft_is_labelled_draft_with_deadline():
+    """STR 草稿（中英）都要標「草稿，非官方申報格式」，並寫上核定後 2 個營業日的條號出處。"""
+    result = screen_withdrawal(load_withdrawal_scenario(), "TOtcOut01", 500_000)
+    zh, en = result["str_draft_zh"], result["str_draft_en"]
+    assert "草稿，非官方申報格式" in zh.splitlines()[1]
+    assert "DRAFT, not the official filing format" in en.splitlines()[1]
+    assert "第 12 條第 2 項第 2 款" in zh
+    assert "不得逾二個營業日" in zh
+    assert "Article 12, paragraph 2, subparagraph 2" in en
+    assert "2 business days" in en
+    for banned in ("符合法規", "合規", "已對接"):
+        assert banned not in zh
