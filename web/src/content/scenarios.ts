@@ -1,4 +1,20 @@
-import type { Decision, Scenario } from '../api/types'
+import type { Decision, Scenario, TravelRuleInfo } from '../api/types'
+
+/** 旅行規則收付款人資訊（合成）：與後端 scenario.TRAVEL_RULE_INFO 相同的產生規則 */
+function travelRule(id: number, target: string, name: string, birth: string, beneficiary: string): TravelRuleInfo {
+  return {
+    originator_type: 'natural',
+    originator_name: name,
+    originator_wallet: `平台客戶帳戶 CUST-${String(id).padStart(4, '0')}（合成）`,
+    originator_birth_date: birth,
+    originator_address: `臺北市中正區合成路 ${id} 號（合成）`,
+    beneficiary_type: 'natural',
+    beneficiary_name: beneficiary,
+    beneficiary_wallet: target,
+    beneficiary_country: '臺灣',
+    beneficiary_city: '臺北市',
+  }
+}
 
 /**
  * 八個示範情境的內建常數：與後端 `chainlens/data/scenario.py` 的 SCENARIOS 逐字相同（含 *_en 英文版）。
@@ -17,6 +33,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'Blacklists are always a step behind; examiners expect withdrawal fund flows to be assessed',
     amount_usdt: 500000,
     expect: 'block',
+    travel_rule: travelRule(1, 'TOtcOut01', '合成客戶甲', '1990-01-01', '合成收款人甲'),
   },
   {
     id: 2,
@@ -29,6 +46,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'A single fixed threshold cannot grade the response',
     amount_usdt: 500000,
     expect: 'review',
+    travel_rule: travelRule(2, 'TDownstream01', '合成客戶乙', '1985-02-02', '合成收款人乙'),
   },
   {
     id: 3,
@@ -41,6 +59,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'Fraud addresses are used once and discarded before anyone can report them',
     amount_usdt: 500000,
     expect: 'block',
+    travel_rule: travelRule(3, 'TMule03', '合成客戶丙', '1999-03-03', '合成收款人丙'),
   },
   {
     id: 4,
@@ -53,6 +72,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'Better-safe-than-sorry controls end up hurting victims and ordinary users',
     amount_usdt: 500000,
     expect: 'pass',
+    travel_rule: travelRule(4, 'TVictim01', '合成客戶丁', '1962-04-04', '合成客戶丁'),
   },
   {
     id: 5,
@@ -65,6 +85,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'Control case',
     amount_usdt: 500000,
     expect: 'pass',
+    travel_rule: travelRule(5, 'TNormalUser01', '合成客戶戊', '1978-05-05', '合成客戶戊'),
   },
   {
     id: 6,
@@ -77,6 +98,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'Monitoring thresholds are fixed amounts, so splitting gets around them',
     amount_usdt: 9000,
     expect: 'block',
+    travel_rule: travelRule(6, 'TSplitOut01', '合成客戶己', '2001-06-06', '合成收款人己'),
   },
   {
     id: 7,
@@ -89,6 +111,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'Change the technique and hard-coded rules stop working',
     amount_usdt: 200000,
     expect: 'review',
+    travel_rule: travelRule(7, 'TRelay03', '合成客戶庚', '1993-07-07', '合成收款人庚'),
   },
   {
     id: 8,
@@ -101,6 +124,7 @@ export const SCENARIOS_FALLBACK: Scenario[] = [
     pain_en: 'False positives swamp manual review and drive away legitimate users',
     amount_usdt: 3000,
     expect: 'pass',
+    travel_rule: travelRule(8, 'TExchUser07', '合成客戶辛', '1988-08-08', '合成客戶辛'),
   },
 ]
 

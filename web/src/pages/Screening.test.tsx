@@ -114,7 +114,7 @@ describe('Screening 情境列與網址參數', () => {
     mockedGetScenarios.mockRejectedValue(new ApiError(0, '無法連線'))
     mockedPostScreen.mockRejectedValue(new ApiError(404, '查無資料。'))
     renderPage('/screening?case=7&auto=1')
-    await waitFor(() => expect(mockedPostScreen).toHaveBeenCalledWith('TRelay03', 200000))
+    await waitFor(() => expect(mockedPostScreen).toHaveBeenCalledWith('TRelay03', 200000, SCENARIOS_FALLBACK[6].travel_rule))
     expect(screen.getByRole('radio', { name: /快進快出中繼/ }).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -123,7 +123,7 @@ describe('Screening 情境列與網址參數', () => {
     mockedPostScreen.mockRejectedValue(new ApiError(404, '查無資料。'))
     renderPage()
     screen.getByRole('radio', { name: /拆單規避固定門檻/ }).click()
-    await waitFor(() => expect(mockedPostScreen).toHaveBeenCalledWith('TSplitOut01', 9000))
+    await waitFor(() => expect(mockedPostScreen).toHaveBeenCalledWith('TSplitOut01', 9000, SCENARIOS_FALLBACK[5].travel_rule))
   })
 })
 
@@ -197,5 +197,68 @@ describe('Screening 人工確認＋稽核紀錄', () => {
     expect(screen.getByTestId('str-deadline').textContent).toContain('第 12 條第 2 項第 2 款')
     screen.getByRole('button', { name: '核定申報（STR）' }).click()
     await waitFor(() => expect(screen.getByTestId('str-countdown').textContent).toMatch(/^剩 \d+ 天 \d+ 小時 \d+ 分$/))
+  })
+})
+
+describe('Screening 旅行規則欄位核對', () => {
+  beforeEach(() => {
+    mockedPostScreen.mockReset()
+    mockedGetScenarios.mockReset()
+    mockedGetScenarios.mockRejectedValue(new ApiError(0, '無法連線'))
+    window.localStorage.clear()
+  })
+
+  const blockedTravel = {
+    blocked: true,
+    amount_twd: 16567500,
+    threshold_twd: 30000,
+    over_threshold: true,
+    required: ['originator_name', 'originator_birth_date'],
+    missing: ['originator_birth_date'],
+    fields: [
+      { key: 'originator_name', label_zh: '轉出人姓名或名稱', label_en: 'Originator name', value: '合成客戶戊', ok: true },
+      { key: 'originator_birth_date', label_zh: '轉出人出生日期', label_en: 'Originator date of birth', value: '', ok: false },
+    ],
+    reason_zh: '旅行規則必要資訊缺漏（轉出人出生日期），依《提供虛擬資產服務之事業或人員防制洗錢及打擊資恐辦法》第 7 條第 1 項第 3、4 款，未能依規定辦理時不得執行移轉。',
+    reason_en: 'Travel-rule information is missing.',
+    rate: 33.135,
+    rate_date: '2026-12-30',
+    rate_source_zh: '臺灣銀行牌告匯率・美金即期賣出（2026/12/30 19:41 掛牌）',
+    rate_source_en: 'Bank of Taiwan',
+    rate_source_url: 'https://rate.bot.com.tw/xrt?Lang=zh-TW',
+    law_zh: '《提供虛擬資產服務之事業或人員防制洗錢及打擊資恐辦法》第 7 條第 1 項第 3、4 款',
+    law_en: 'Article 7',
+    law_url: 'https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=G0380268&flno=7',
+  }
+
+  it('清空欄位後送出的 travel_rule 少了那一欄', async () => {
+    mockedPostScreen.mockRejectedValue(new ApiError(404, '查無資料。'))
+    renderPage('/screening?case=5')
+    fireEvent.change(screen.getByLabelText(/轉出人出生日期/), { target: { value: '' } })
+    screen.getByRole('button', { name: '執行出金審查' }).click()
+    await waitFor(() => expect(mockedPostScreen).toHaveBeenCalledTimes(1))
+    const sent = mockedPostScreen.mock.calls[0][2]!
+    expect(sent.originator_birth_date).toBe('')
+    expect(sent.originator_name).toBe('合成客戶戊')
+  })
+
+  it('後端回報缺漏時顯示原因、條號與缺漏欄位，放行按鈕停用', async () => {
+    mockedPostScreen.mockResolvedValue({
+      ...SCREENING_SNAPSHOT,
+      target: 'TNormalUser01',
+      decision: 'block',
+      rule_decision: 'pass',
+      decision_zh: '暫緩出金：旅行規則必要資訊缺漏',
+      travel_rule: blockedTravel,
+      travel_rule_blocked: true,
+    })
+    renderPage('/screening?case=5')
+    screen.getByRole('button', { name: '執行出金審查' }).click()
+    const panel = await screen.findByTestId('travel-rule-result')
+    expect(panel.textContent).toContain('第 7 條第 1 項第 3、4 款')
+    expect(panel.textContent).toContain('✗ 缺漏')
+    expect(panel.textContent).toContain('33.135')
+    expect(screen.getByText('必要資訊缺漏，不得執行移轉')).toBeDefined()
+    expect((screen.getByRole('button', { name: '核定放行' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

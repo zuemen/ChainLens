@@ -1,5 +1,5 @@
 import { describeError } from './errors'
-import type { LookupResult, Scenario, ScreenResult, WorkbenchPayload } from './types'
+import type { LookupResult, Scenario, ScreenResult, TravelRuleInfo, WorkbenchPayload } from './types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
 
@@ -43,11 +43,13 @@ function post<T>(path: string, body: unknown): Promise<T> {
   })
 }
 
-export function postScreen(target: string, amountUsdt: number): Promise<ScreenResult> {
+export function postScreen(target: string, amountUsdt: number, travelRule?: TravelRuleInfo): Promise<ScreenResult> {
   return post<ScreenResult>('/screen', {
     target,
     amount_usdt: amountUsdt,
     request_id: 'DEMO-2026-001',
+    // 不帶時後端用情境內建的收付款人資訊
+    ...(travelRule ? { travel_rule: travelRule } : {}),
   })
 }
 

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError, getScenarios, postScreen } from '../api/client'
 import { SCREENING_SNAPSHOT } from '../api/snapshot'
-import type { Scenario, ScreenResult } from '../api/types'
+import type { Scenario, ScreenResult, TravelRuleInfo } from '../api/types'
 import { DecisionCard } from '../components/DecisionCard'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { AuditLog, HumanReview, StrDeadline } from '../components/HumanReview'
 import { Panel } from '../components/Panel'
 import { RealTestNote } from '../components/RealTestNote'
+import { TravelRuleForm, TravelRulePanel } from '../components/TravelRule'
 import { DECISION_COLOR, DECISION_EN, DECISION_ZH, FOCUS_LAYOUT_IDS, SCENARIOS_FALLBACK } from '../content/scenarios'
 import { FocusGraph } from '../graph/FocusGraph'
 import { MOTIF_EN, MOTIF_ZH } from '../graph/motifs'
@@ -57,6 +58,8 @@ export default function Screening() {
   const initial = scenarioFromParam(SCENARIOS_FALLBACK, searchParams.get('case'))
   const [target, setTarget] = useState(initial.target)
   const [amount, setAmount] = useState(initial.amount_usdt)
+  // 旅行規則收付款人資訊（合成）：換情境時帶入該情境的預設值，使用者可清空欄位試阻擋
+  const [travel, setTravel] = useState<TravelRuleInfo | undefined>(initial.travel_rule)
   const [result, setResult] = useState<ScreenResult | null>(null)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -84,11 +87,11 @@ export default function Screening() {
     writeStorage(AUDIT_STORAGE_KEY, '[]')
   }
 
-  async function run(nextTarget = target, nextAmount = amount) {
+  async function run(nextTarget = target, nextAmount = amount, nextTravel = travel) {
     setLoading(true)
     setError(null)
     try {
-      setResult(await postScreen(nextTarget, nextAmount))
+      setResult(await postScreen(nextTarget, nextAmount, nextTravel))
       setOffline(false)
     } catch (err) {
       // 完全無法連線（斷網/DNS/CORS）或後端本身出錯（5xx，含冷啟動逾時）時退回內建快照，
@@ -122,8 +125,9 @@ export default function Screening() {
   function pick(next: Scenario) {
     setTarget(next.target)
     setAmount(next.amount_usdt)
+    setTravel(next.travel_rule)
     setShowAllEvidence(false)
-    void run(next.target, next.amount_usdt)
+    void run(next.target, next.amount_usdt, next.travel_rule)
   }
 
   function downloadStr() {
@@ -220,6 +224,7 @@ export default function Screening() {
             </button>
           </div>
         </div>
+        {travel && <TravelRuleForm value={travel} onChange={setTravel} />}
       </Panel>
 
       {error && <ErrorNotice message={error} action={{ label: t('重試', 'Retry'), onClick: () => run() }} />}
@@ -252,6 +257,7 @@ export default function Screening() {
       {shown && (
         <>
           <DecisionCard result={shown} />
+          {shown.travel_rule && <TravelRulePanel result={shown.travel_rule} />}
           <RealTestNote variant="screening" />
 
           {caseContext && (
