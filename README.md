@@ -47,7 +47,7 @@ flowchart LR
 ```bash
 git clone https://github.com/zuemen/ChainLens.git && cd ChainLens
 make setup        # uv sync 安裝依賴（需先安裝 uv：pip install uv）
-make test         # pytest 全綠（不依賴大資料集）
+make test         # pytest 151 項全過（2026-12-30；前端 vitest 另 87 項；不依賴大資料集）
 make api          # FastAPI 於 http://localhost:8000（/docs 看 OpenAPI）
 make app          # Streamlit 工作台（離線可用內建範例圖）
 ```
@@ -142,12 +142,6 @@ Streamlit 工作台含兩種模式：**出金審查 Demo**（50 萬 USDT 攔阻�
 內建範例圖（含集資扇入、快速分散、剝洋蔥鏈三種圖樣）：
 
 ![workbench example](docs/images/workbench_example.png)
-
-真實 TRON 地址 2-hop USDT 金流圖（795 節點，TronGrid 即時抓取）與 SNA 指標表：
-
-![workbench real graph](docs/images/workbench_real_graph.png)
-
-![workbench real sna table](docs/images/workbench_real_sna_table.png)
 
 ## API 範例
 
