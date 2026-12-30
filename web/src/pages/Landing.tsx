@@ -31,10 +31,10 @@ const NUMBERS = [
   {
     value: '11',
     unit: '家',
-    label: '金檢 17 家 VASP，11 家開罰：未評估提幣資金流向',
+    label: '金檢 17 家 VASP、11 家開罰；缺失之一是未評估提幣資金流向',
     value_en: '11',
     unit_en: 'of 17',
-    label_en: "VASPs examined by Taiwan's FSC that were fined — including for not assessing where withdrawn funds go",
+    label_en: "VASPs fined out of 17 examined by Taiwan's FSC; one finding was not assessing where withdrawn funds go",
     source: KEY_FACTS[2].source,
   },
 ]
