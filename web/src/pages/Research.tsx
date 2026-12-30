@@ -1,6 +1,7 @@
 import { GnnExplainer } from '../components/GnnExplainer'
 import { Panel } from '../components/Panel'
 import { RESEARCH_EVAL, StepF1Chart } from '../components/StepF1Chart'
+import { REAL_RATES, REAL_TEST as REAL_COUNTS } from '../content/realTest'
 import { useLang } from '../i18n'
 
 const RAW = { zh: '原始 165 維', en: 'Raw 165 features' }
@@ -143,10 +144,11 @@ export default function Research() {
           </div>
           <dl className="grid grid-cols-2 content-start gap-x-4 gap-y-5">
             {[
-              [t('樣本', 'Sample'), '116', t('個地址：後來被凍結 81、一般 35', 'addresses: 81 later frozen, 35 ordinary')],
-              [t('不給分', 'No score given'), '46%', t('214 個裡 98 個交易太頻繁，不給分', '98 of 214 are too active to score')],
-              [t('誤報', 'False alarms'), '14%', t('一般地址 35 個誤判 5 個；95% 區間 6–29%', '5 of 35 ordinary addresses; 95% interval 6–29%')],
-              [t('命中', 'Caught'), '75%', t('凍結地址 81 個抓到 61 個', '61 of 81 frozen addresses')],
+              [t('樣本', 'Sample'), String(REAL_RATES.sample), t(`個地址：後來被凍結 ${REAL_RATES.frozen}、一般 ${REAL_RATES.ordinary}`, `addresses: ${REAL_RATES.frozen} later frozen, ${REAL_RATES.ordinary} ordinary`)],
+              [t('不給分', 'No score given'), `${REAL_RATES.noScore}%`, t(`${REAL_COUNTS.usable} 個裡 ${REAL_COUNTS.noScore} 個交易太頻繁，不給分`, `${REAL_COUNTS.noScore} of ${REAL_COUNTS.usable} are too active to score`)],
+              [t('誤報', 'False alarms'), `${REAL_RATES.falseAlarm}%`, t(`一般地址 ${REAL_RATES.ordinary} 個誤判 ${REAL_COUNTS.ordinaryFlagged} 個；95% 區間 ${REAL_RATES.falseAlarmInterval[0]}–${REAL_RATES.falseAlarmInterval[1]}%`, `${REAL_COUNTS.ordinaryFlagged} of ${REAL_RATES.ordinary} ordinary addresses; 95% interval ${REAL_RATES.falseAlarmInterval[0]}–${REAL_RATES.falseAlarmInterval[1]}%`)],
+              [t('命中', 'Caught'), `${REAL_RATES.hit}%`, t(`凍結地址 ${REAL_RATES.frozen} 個抓到 ${REAL_COUNTS.frozenFlagged} 個`, `${REAL_COUNTS.frozenFlagged} of ${REAL_RATES.frozen} frozen addresses`)],
+              [t('漏抓', 'Missed'), `${REAL_RATES.miss}%`, t(`凍結地址 ${REAL_RATES.frozen} 個漏掉 ${REAL_COUNTS.frozenMissed} 個；95% 區間 ${REAL_RATES.missInterval[0]}–${REAL_RATES.missInterval[1]}%`, `${REAL_COUNTS.frozenMissed} of ${REAL_RATES.frozen} frozen addresses; 95% interval ${REAL_RATES.missInterval[0]}–${REAL_RATES.missInterval[1]}%`)],
             ].map(([label, value, note]) => (
               <div key={label}>
                 <dt className="text-xs text-muted">{label}</dt>
@@ -158,8 +160,8 @@ export default function Research() {
         </div>
         <p className="mt-5 text-xs leading-relaxed text-muted">
           {t(
-            '誤報與命中以分數 0.8 為界；這條線是看過這批樣本後才定的，數字可能偏樂觀，要換一批地址重測。凍結不等於詐騙。報告方式參考 NIST AI RMF 1.0：附不確定範圍與簡單對照。計算腳本：',
-            'False alarms and catches use a 0.8 cut-off chosen after seeing this sample, so they may be optimistic and need a fresh sample. Frozen does not mean fraudulent. Reporting style follows ideas from NIST AI RMF 1.0: state the uncertainty and a simple baseline. Scripts: ',
+            '誤報、命中與漏抓以分數 0.8 為界；這條線是看過這批樣本後才定的，數字可能偏樂觀，要換一批地址重測。凍結不等於詐騙。報告方式參考 NIST AI RMF 1.0：附不確定範圍與簡單對照。計算腳本：',
+            'False alarms, catches and misses use a 0.8 cut-off chosen after seeing this sample, so they may be optimistic and need a fresh sample. Frozen does not mean fraudulent. Reporting style follows ideas from NIST AI RMF 1.0: state the uncertainty and a simple baseline. Scripts: ',
           )}
           <a href={REPO_REAL_TEST_URL} className="underline underline-offset-4 hover:text-text">research/real_labels_2026-12-22</a>
         </p>

@@ -5,8 +5,10 @@ import type { FreezeRead, GraphNode, LookupResult } from '../api/types'
 import { AgenticNext } from '../components/AgenticNext'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { Panel } from '../components/Panel'
+import { RealTestNote } from '../components/RealTestNote'
 import { detectChain } from '../content/play'
 import { DEMO_ADDRESSES } from '../content/lookup'
+import { REAL_RATES, REAL_TEST } from '../content/realTest'
 import { GraphView } from '../graph/GraphView'
 import { useLang } from '../i18n'
 
@@ -225,7 +227,12 @@ function ModelPanel({ result }: { result: LookupResult }) {
               <div className="big-num mt-1 text-4xl">
                 {model.behaviour_score == null ? '—' : model.behaviour_score.toFixed(2)}
               </div>
-              <div className="mt-1 text-xs text-muted">{t('0.8 以上時，一般地址約 7 個有 1 個也會這樣', 'At 0.8 or above, about 1 in 7 ordinary addresses score this high too')}</div>
+              <div className="mt-1 text-xs text-muted">
+                {t(
+                  `${REAL_TEST.threshold} 以上時，一般地址約 ${REAL_RATES.falseAlarmOneIn} 個有 1 個也會這樣`,
+                  `At ${REAL_TEST.threshold} or above, about 1 in ${REAL_RATES.falseAlarmOneIn} ordinary addresses score this high too`,
+                )}
+              </div>
             </div>
             <div>
               <div className="text-xs text-muted">{t('規則引擎・結構分數', 'Rule engine · structural score')}</div>
@@ -238,6 +245,7 @@ function ModelPanel({ result }: { result: LookupResult }) {
               </div>
             </div>
           </div>
+          <RealTestNote variant="check" />
           <ul className="space-y-1 text-sm leading-relaxed">
             {signals?.map((line) => (
               <li key={line}>・{line}</li>

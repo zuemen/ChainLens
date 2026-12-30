@@ -72,6 +72,17 @@ describe('Screening 離線快照保險網（I5）', () => {
     await waitFor(() => expect(screen.getByText('0.73')).toBeDefined())
   })
 
+  it('結果下方寫出真實地址的已知漏抓率，並說明本頁兩個引擎在真實地址上分不出好壞', async () => {
+    mockedPostScreen.mockRejectedValue(new ApiError(0, '無法連線'))
+    renderPage('/screening?auto=1')
+    const note = await screen.findByTestId('real-test-note')
+    expect(note.textContent).toMatch(/漏抓 25%/)
+    expect(note.textContent).toMatch(/AUC 0\.37、0\.59/)
+    expect(note.textContent).toMatch(/樣本 116 個地址/)
+    expect(note.textContent).toMatch(/2026-12-22/)
+    expect(note.textContent).toMatch(/看過這批樣本後才定的/)
+  })
+
   it('沒有 auto 參數時不會自己送出查詢', () => {
     renderPage()
     expect(mockedPostScreen).not.toHaveBeenCalled()

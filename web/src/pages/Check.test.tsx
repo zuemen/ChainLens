@@ -104,6 +104,25 @@ describe('Check 查任意地址', () => {
     expect(mocked).toHaveBeenCalledTimes(1)
   })
 
+  it('結果頁寫出已知漏抓率、樣本數、日期與門檻來由', async () => {
+    mocked.mockResolvedValue(FROZEN)
+    renderPage(`/check?address=${FROZEN.address}`)
+    const note = await screen.findByTestId('real-test-note')
+    expect(note.textContent).toMatch(/漏抓 25%/)
+    expect(note.textContent).toMatch(/81 個地址，有 20 個/)
+    expect(note.textContent).toMatch(/樣本 116 個地址/)
+    expect(note.textContent).toMatch(/2026-12-22/)
+    expect(note.textContent).toMatch(/0\.8 這條線是看過這批樣本後才定的/)
+    expect(screen.getByText(/一般地址約 7 個有 1 個/)).toBeDefined()
+  })
+
+  it('沒有金流圖（以太坊）時不顯示漏抓率，避免誤以為有打分', async () => {
+    mocked.mockResolvedValue({ ...FROZEN, chain: 'evm', model: { available: false, reason_zh: '金流圖目前只支援 TRON USDT（TRC-20）。' } })
+    renderPage(`/check?address=${FROZEN.address}`)
+    await waitFor(() => expect(screen.getByText(/金流圖目前只支援/)).toBeDefined())
+    expect(screen.queryByTestId('real-test-note')).toBeNull()
+  })
+
   it('示範地址按鈕帶入真實地址並顯示出處', async () => {
     mocked.mockResolvedValue(FROZEN)
     renderPage()
