@@ -9,6 +9,7 @@ import { AuditLog, HumanReview, StrDeadline } from '../components/HumanReview'
 import { Panel } from '../components/Panel'
 import { RealTestNote } from '../components/RealTestNote'
 import { TravelRuleForm, TravelRulePanel } from '../components/TravelRule'
+import { WatchlistPanel } from '../components/Watchlist'
 import { DECISION_COLOR, DECISION_EN, DECISION_ZH, FOCUS_LAYOUT_IDS, SCENARIOS_FALLBACK } from '../content/scenarios'
 import { FocusGraph } from '../graph/FocusGraph'
 import { MOTIF_EN, MOTIF_ZH } from '../graph/motifs'
@@ -258,6 +259,7 @@ export default function Screening() {
         <>
           <DecisionCard result={shown} />
           {shown.travel_rule && <TravelRulePanel result={shown.travel_rule} />}
+          {shown.watchlist && <WatchlistPanel result={shown.watchlist} />}
           <RealTestNote variant="screening" />
 
           {caseContext && (

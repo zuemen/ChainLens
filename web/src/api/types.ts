@@ -125,6 +125,8 @@ export interface ScreenResult {
   /** 旅行規則欄位核對；缺漏時 decision 會被改成 block（分數不變）。舊版 API 沒有 */
   travel_rule?: TravelRuleResult | null
   travel_rule_blocked?: boolean
+  /** 警方通報地址監控：只標示命中，不改處置。舊版 API 沒有 */
+  watchlist?: WatchlistResult | null
   graph: GraphPayload
   highlight_path: string[]
 }
@@ -165,6 +167,23 @@ export interface TravelRuleResult {
   law_zh: string
   law_en: string
   law_url: string
+}
+
+/** 警方通報地址監控（合成清單；虛擬資產服務法第 43 條第 4 項，已公布、尚未施行） */
+export interface WatchlistResult {
+  target_hit: boolean
+  hits: { address: string; report_id: string; reported_at: string; reason_zh?: string; reason_en?: string; distance: number; path: string[] }[]
+  max_hops: number
+  list_size: number
+  summary_zh: string
+  summary_en: string
+  note_zh: string
+  note_en: string
+  law_zh: string
+  law_en: string
+  law_url: string
+  status_zh: string
+  status_en: string
 }
 
 export interface Scenario {
