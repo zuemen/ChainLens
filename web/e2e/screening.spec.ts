@@ -7,10 +7,11 @@ test('出金審查 Demo 全流程', async ({ page }) => {
 
   await page.getByRole('button', { name: '執行出金審查' }).click()
 
-  // 決策卡：綜合風險 0.73 → 暫緩出金
+  // 決策卡：綜合風險 0.83（結構 0.73 ＋ 50 萬 USDT 金額加權）→ 暫緩出金
   // exact: true — narrative_zh 與 STR 草稿內文也會提到同一組數字/決策文字，
   // 用 exact 鎖定決策卡本身的欄位，避免 strict-mode 因子字串命中多處而報錯。
-  await expect(page.getByText('0.73', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('0.83', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('amount-weight')).toHaveText('結構 0.73 ＋ 金額加權 0.10（500,000 USDT）')
   await expect(page.getByText('暫緩出金並啟動人工審查', { exact: true })).toBeVisible()
 
   // 論點：自身只有 0.33，風險來自關聯的 0.60

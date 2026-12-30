@@ -31,9 +31,9 @@ describe('Play 先猜再看', () => {
   it('按了才揭曉：用 API 回傳的分數判斷猜對', async () => {
     mockedPostScreen.mockResolvedValue(SCREENING_SNAPSHOT)
     renderPage()
-    expect(screen.queryByText('0.73')).toBeNull()
+    expect(screen.queryByText('0.83')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '不該直接放行' }))
-    await waitFor(() => expect(screen.getByText('0.73')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('0.83')).toBeDefined())
     expect(screen.getByText('✓ 你猜對了')).toBeDefined()
     expect(mockedPostScreen).toHaveBeenCalledWith('TOtcOut01', 500000)
   })
@@ -43,7 +43,7 @@ describe('Play 先猜再看', () => {
     renderPage('/play?step=3')
     fireEvent.click(screen.getByRole('button', { name: '不該直接放行' }))
     await waitFor(() => expect(screen.getByText('✗ 跟鏈鏡判斷不一樣')).toBeDefined())
-    expect(screen.getByText('0.26')).toBeDefined()
+    expect(screen.getByText('0.29')).toBeDefined()
     expect(screen.getByText(/離線快照/)).toBeDefined()
   })
 

@@ -14,6 +14,9 @@ const LAST = CHAPTER_MS.length
  * 「名單比對放行 → 往上游追溯 → 整張洗錢網路浮現 → 風險傳導 → 暫緩出金」。
  * 這是重演不是即時查詢，畫面上明示為合成劇本；即時審查在 /screening。
  */
+/** 情境五（正常用戶 TNormalUser01，50 萬 USDT）的綜合分數；後端由 tests/test_amount_weight.py 鎖定 0.1092 */
+export const NORMAL_USER_SCORE = '0.11'
+
 export function CaseReplay() {
   const { t, lang } = useLang()
   const en = lang === 'en'
@@ -84,6 +87,7 @@ export function CaseReplay() {
 
   const self = result.self_score.toFixed(2)
   const link = result.association_score.toFixed(2)
+  const total = result.risk_score.toFixed(2)
   const chapters = en
     ? [
         {
@@ -109,12 +113,12 @@ export function CaseReplay() {
         {
           kicker: 'Act 5 · Risk propagation',
           title: `Own ${self}, link ${link}`,
-          body: `On its own the address scores just ${self} — low risk. But the collection wallet is only ${hubDistance} hops upstream, and the risk travels down the fund path. Combined = 1 − (1 − own) × (1 − link).`,
+          body: `On its own the address scores just ${self} — low risk. But the collection wallet is only ${hubDistance} hops upstream, and the risk travels down the fund path. Structure = 1 − (1 − own) × (1 − link), then weighted up by the 500,000 USDT amount to ${total}.`,
         },
         {
           kicker: 'Act 6 · Decision',
           title: 'Hold the withdrawal, start manual review',
-          body: "The system also drafts a suspicious transaction report (STR) listing every hop's amount and timestamp. The same engine screening an ordinary user: 0.10, release.",
+          body: `The system also drafts a suspicious transaction report (STR) listing every hop's amount and timestamp. The same engine screening an ordinary user: ${NORMAL_USER_SCORE}, release.`,
         },
       ]
     : [
@@ -141,12 +145,12 @@ export function CaseReplay() {
         {
           kicker: '第 5 幕　風險傳導',
           title: `自身 ${self}，關聯 ${link}`,
-          body: `地址自身只有 ${self}，屬低風險；但上游 ${hubDistance} 階就是集資主錢包，風險沿資金路徑傳導過來。綜合 = 1 −（1 − 自身）×（1 − 關聯）。`,
+          body: `地址自身只有 ${self}，屬低風險；但上游 ${hubDistance} 階就是集資主錢包，風險沿資金路徑傳導過來。結構 = 1 −（1 − 自身）×（1 − 關聯），再依 50 萬 USDT 金額加權為 ${total}。`,
         },
         {
           kicker: '第 6 幕　處置',
           title: '暫緩出金，啟動人工審查',
-          body: '系統同時產出可疑交易申報（STR）草稿，逐跳列出金額與時間戳。同一套引擎審查正常用戶：0.10，放行。',
+          body: `系統同時產出可疑交易申報（STR）草稿，逐跳列出金額與時間戳。同一套引擎審查正常用戶：${NORMAL_USER_SCORE}，放行。`,
         },
       ]
   const current = chapters[chapter]
@@ -293,6 +297,11 @@ export function CaseReplay() {
             <div>
               <div className="rs-label">{t('綜合風險（≥0.7 暫緩）', 'Combined risk (≥0.7 hold)')}</div>
               <div className="rs-num is-total">{result.risk_score.toFixed(2)}</div>
+              {result.amount_uplift !== undefined && (
+                <div className="rs-label">
+                  {t(`含金額加權 +${result.amount_uplift.toFixed(2)}`, `incl. amount +${result.amount_uplift.toFixed(2)}`)}
+                </div>
+              )}
             </div>
             <div className={['rs-verdicts', chapter === LAST ? '' : 'invisible'].join(' ')}>
               <div className="replay-verdict is-pass is-void">{t('名單比對：放行', 'List check: release')}</div>

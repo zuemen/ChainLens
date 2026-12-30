@@ -31,6 +31,14 @@ REVIEW_THRESHOLD = 0.4  # ≥ 此分數 → 加強審查（EDD）
 # 模型不能單獨暫緩出金：暫緩必須有可稽核的證據鏈與 STR 草稿，模型只負責「把人叫來看」。
 MODEL_ESCALATE_THRESHOLD = 0.7
 
+# 金額權重：同一個地址，1 USDT 和 50 萬 USDT 不該同分。
+# 設計三原則——只放大既有的結構風險（乾淨地址金額再大也不會因此升級，被害人不連坐）、
+# 只加不減（小額不會把分數降下來）、有上限（最多放大 AMOUNT_MAX_UPLIFT）。
+# 金額以 log10 縮放：AMOUNT_FLOOR_USDT 以下不加權，AMOUNT_CAP_USDT 以上不再增加。
+AMOUNT_FLOOR_USDT = 1_000.0
+AMOUNT_CAP_USDT = 1_000_000.0
+AMOUNT_MAX_UPLIFT = 0.15
+
 _DECISION_ZH = {"block": "暫緩出金並啟動人工審查", "review": "加強審查（EDD）", "pass": "予以放行"}
 _MODEL_LEVEL_ZH = {"high": "高", "medium": "中", "low": "低"}
 # 英文版：前端切換語言時讀 *_en 欄位；中文欄位保持不變
@@ -140,6 +148,23 @@ def association_score(associations: list[Association], decay: float = DEFAULT_DE
     return max(decay ** (a.effective_distance - 1) for a in associations)
 
 
+def amount_factor(amount_usdt: float) -> float:
+    """申請金額的對數縮放係數，0（≤ 下限）到 1（≥ 上限）。"""
+    if amount_usdt <= AMOUNT_FLOOR_USDT:
+        return 0.0
+    span = math.log10(AMOUNT_CAP_USDT / AMOUNT_FLOOR_USDT)
+    return min(1.0, math.log10(amount_usdt / AMOUNT_FLOOR_USDT) / span)
+
+
+def apply_amount_weight(structural: float, amount_usdt: float) -> float:
+    """把結構分數依金額放大：structural × (1 + 上限 × 係數)，最高 1.0。
+
+    只加不減、有上限，且與結構分數成正比：結構分數 0 的地址金額再大也是 0。
+    """
+    uplift = AMOUNT_MAX_UPLIFT * amount_factor(amount_usdt) * structural
+    return min(1.0, structural + uplift)
+
+
 def _format_ts(ts: float | None) -> str:
     if ts is None:
         return "—"
@@ -230,12 +255,17 @@ def generate_str_draft(
     request_id: str | None = None,
     model: dict[str, Any] | None = None,
     en: bool = False,
+    structural_score: float | None = None,
 ) -> str:
     """產生可疑交易申報（STR）草稿——提案書三大模組之「可疑交易報告輔助」。
 
     輸出依「交易概要／可疑事由／資金關聯證據鏈／建議處置」結構化，
     每項判定均對應可稽核之結構證據，非黑箱分數。en=True 時輸出英文版。
+    structural_score 給了且與綜合分數不同時，註明金額加權前的結構分數。
     """
+    weighted = structural_score is not None and round(structural_score, 2) != round(
+        combined_score, 2
+    )
     # 本案出現過的圖樣（列出的關聯節點＋目標自身命中），逐一印出對應的 FATF 紅旗指標
     motifs = {m for a in associations[:5] for m in a.motifs}
     motifs |= {h["motif"] for h in evidence.get("motif_hits", [])}
@@ -249,8 +279,13 @@ def generate_str_draft(
             "   Type: virtual-asset withdrawal (TRC-20 USDT)",
             f"   Destination address: {target}",
             f"   Requested amount: {amount_usdt:,.0f} USDT",
-            f"   System assessment: combined risk score {combined_score:.2f}; "
-            f"recommended action: {_DECISION_EN[decision]}.",
+            f"   System assessment: combined risk score {combined_score:.2f}"
+            + (
+                f" (structure {structural_score:.2f} plus amount weighting)"
+                if weighted
+                else ""
+            )
+            + f"; recommended action: {_DECISION_EN[decision]}.",
             "",
             "2. Grounds for suspicion",
         ]
@@ -313,7 +348,9 @@ def generate_str_draft(
         "　　交易類型：虛擬資產出金（TRC-20 USDT）",
         f"　　出金目標地址：{target}",
         f"　　申請金額：{amount_usdt:,.0f} USDT",
-        f"　　系統判定：綜合風險分數 {combined_score:.2f}，建議{_DECISION_ZH[decision]}。",
+        f"　　系統判定：綜合風險分數 {combined_score:.2f}"
+        + (f"（結構 {structural_score:.2f} 加上金額權重）" if weighted else "")
+        + f"，建議{_DECISION_ZH[decision]}。",
         "",
         "二、可疑事由",
     ]
@@ -375,8 +412,10 @@ def screen_withdrawal(
 ) -> dict[str, Any]:
     """出金審查主流程：SNA 管線 → 目標證據 → 關聯追溯 → noisy-or 融合 → 決策＋STR。
 
-    combined = 1 − (1 − 自身結構分數) × (1 − 關聯分數)：
+    structural = 1 − (1 − 自身結構分數) × (1 − 關聯分數)：
     兩訊號互補——自身乾淨但上游髒（本劇本主角）或自身即為樞紐，皆可攔截。
+    combined = apply_amount_weight(structural, 金額)：依申請金額對數放大，只加不減、
+    最多 +15%，且與結構分數成正比（乾淨地址不會因金額大而升級）。
 
     target 不在圖中（全新地址、鏈上無交易紀錄：正常出金常見，被騙款項也常見）時，
     回傳 insufficient_data 並交人工確認，不拋錯、也不放行（查無紀錄不等於安全）。
@@ -393,6 +432,9 @@ def screen_withdrawal(
             "target": str(target),
             "amount_usdt": amount_usdt,
             "risk_score": 0.0,
+            "structural_score": 0.0,
+            "amount_factor": round(amount_factor(amount_usdt), 4),
+            "amount_uplift": 0.0,
             "self_score": 0.0,
             "association_score": 0.0,
             "decision": "review",
@@ -426,7 +468,8 @@ def screen_withdrawal(
     associations = find_risky_associations(g, target, motif_hits, max_hops=max_hops)
 
     assoc = association_score(associations, decay=decay)
-    combined = 1.0 - (1.0 - evidence["score"]) * (1.0 - assoc)
+    structural = 1.0 - (1.0 - evidence["score"]) * (1.0 - assoc)
+    combined = apply_amount_weight(structural, amount_usdt)
     rule_decision = "block" if combined >= BLOCK_THRESHOLD else (
         "review" if combined >= REVIEW_THRESHOLD else "pass"
     )
@@ -447,11 +490,14 @@ def screen_withdrawal(
 
     narrative: list[str] = [
         f"出金目標地址 {target}（申請金額 {amount_usdt:,.0f} USDT）"
-        f"綜合風險分數 {combined:.2f}，規則引擎建議{_DECISION_ZH[rule_decision]}。"
+        f"綜合風險分數 {combined:.2f}（結構 {structural:.2f}，"
+        f"金額加權 +{combined - structural:.2f}），規則引擎建議{_DECISION_ZH[rule_decision]}。"
     ]
     narrative_en: list[str] = [
         f"Destination {target} (requested {amount_usdt:,.0f} USDT) has a combined risk score of "
-        f"{combined:.2f}; the rule engine recommends: {_DECISION_EN[rule_decision]}."
+        f"{combined:.2f} (structure {structural:.2f}, "
+        f"amount weighting +{combined - structural:.2f}); "
+        f"the rule engine recommends: {_DECISION_EN[rule_decision]}."
     ]
     if escalated:
         narrative.append(
@@ -493,6 +539,7 @@ def screen_withdrawal(
             g,
             request_id,
             model=opinion,
+            structural_score=structural,
         )
         if decision != "pass"
         else None
@@ -509,6 +556,7 @@ def screen_withdrawal(
             request_id,
             model=opinion,
             en=True,
+            structural_score=structural,
         )
         if decision != "pass"
         else None
@@ -518,6 +566,9 @@ def screen_withdrawal(
         "target": str(target),
         "amount_usdt": amount_usdt,
         "risk_score": round(combined, 4),
+        "structural_score": round(structural, 4),
+        "amount_factor": round(amount_factor(amount_usdt), 4),
+        "amount_uplift": round(combined - structural, 4),
         "self_score": evidence["score"],
         "association_score": round(assoc, 4),
         "decision": decision,

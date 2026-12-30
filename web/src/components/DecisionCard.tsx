@@ -59,8 +59,19 @@ export function DecisionCard({ result }: { result: ScreenResult }) {
             {t('規則結論：', 'Rule verdict: ')}
             <strong style={{ color: ruleColor }}>{decisionText[result.rule_decision]}</strong>
           </div>
+          {result.structural_score !== undefined && (
+            <div className="tabular mt-2 text-xs text-muted" data-testid="amount-weight">
+              {t(
+                `結構 ${result.structural_score.toFixed(2)} ＋ 金額加權 ${(result.amount_uplift ?? 0).toFixed(2)}（${result.amount_usdt.toLocaleString('en-US')} USDT）`,
+                `Structure ${result.structural_score.toFixed(2)} + amount weighting ${(result.amount_uplift ?? 0).toFixed(2)} (${result.amount_usdt.toLocaleString('en-US')} USDT)`,
+              )}
+            </div>
+          )}
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            {t('綜合 = 1 −（1 − 自身）×（1 − 關聯）；關聯 = 0.6^（階數 − 1）。', 'Combined = 1 − (1 − own) × (1 − link); link = 0.6^(hops − 1).')}
+            {t(
+              '結構 = 1 −（1 − 自身）×（1 − 關聯）；關聯 = 0.6^（階數 − 1）。綜合 = 結構 ×（1 + 0.15 × 金額係數），金額係數依對數從 1,000 USDT 的 0 到 100 萬 USDT 的 1；只加不減，乾淨地址不會因金額大而升級。',
+              'Structure = 1 − (1 − own) × (1 − link); link = 0.6^(hops − 1). Combined = structure × (1 + 0.15 × amount factor), where the factor rises on a log scale from 0 at 1,000 USDT to 1 at 1 million USDT. It only adds, so a clean address is never raised just because the amount is large.',
+            )}
           </p>
         </div>
 

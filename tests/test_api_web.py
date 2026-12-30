@@ -16,7 +16,9 @@ def test_screen_blocks_the_scenario_target() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["target"] == "TOtcOut01"
-    assert body["risk_score"] == pytest.approx(0.7307, abs=1e-4)
+    assert body["risk_score"] == pytest.approx(0.8293, abs=1e-4)
+    assert body["structural_score"] == pytest.approx(0.7307, abs=1e-4)
+    assert body["amount_uplift"] == pytest.approx(0.0986, abs=1e-4)
     assert body["self_score"] == pytest.approx(0.3268, abs=1e-4)
     assert body["association_score"] == pytest.approx(0.6, abs=1e-4)
     assert body["decision"] == "block"
@@ -33,7 +35,8 @@ def test_screen_passes_the_control_target() -> None:
     response = client.post("/screen", json={"target": "TNormalUser01", "amount_usdt": 500000.0})
     assert response.status_code == 200
     body = response.json()
-    assert body["risk_score"] == pytest.approx(0.0962, abs=1e-4)
+    assert body["risk_score"] == pytest.approx(0.1092, abs=1e-4)
+    assert body["structural_score"] == pytest.approx(0.0962, abs=1e-4)
     assert body["decision"] == "pass"
     assert body["associations"] == []
     assert body["str_draft_zh"] is None
@@ -205,19 +208,25 @@ def test_str_draft_wording_is_consistent() -> None:
 
 
 @pytest.mark.parametrize(
-    ("target", "decision", "risk"),
+    ("target", "decision", "structural", "risk"),
     [
-        ("TOtcOut01", "block", 0.7307),  # 自身乾淨、上游 2 階是集資主錢包
-        ("TDownstream01", "review", 0.5321),  # 贓款再轉一手：3 階關聯 → 加強審查
-        ("TMule03", "block", 1.0),  # 車手本身即命中圖樣
-        ("TVictim01", "pass", 0.2577),  # 被害人不連坐
-        ("TNormalUser01", "pass", 0.0962),  # 正常用戶
+        ("TOtcOut01", "block", 0.7307, 0.8293),  # 自身乾淨、上游 2 階是集資主錢包
+        ("TDownstream01", "review", 0.5321, 0.6039),  # 贓款再轉一手：3 階關聯 → 加強審查
+        ("TMule03", "block", 1.0, 1.0),  # 車手本身即命中圖樣
+        ("TVictim01", "pass", 0.2577, 0.2925),  # 被害人不連坐
+        ("TNormalUser01", "pass", 0.0962, 0.1092),  # 正常用戶
     ],
 )
-def test_screen_demo_cases_cover_all_three_tiers(target: str, decision: str, risk: float) -> None:
-    """五個示範情境涵蓋暫緩／加強審查／放行三級處置，分數鎖定以免 Demo 與簡報漂移。"""
+def test_screen_demo_cases_cover_all_three_tiers(
+    target: str, decision: str, structural: float, risk: float
+) -> None:
+    """五個示範情境涵蓋暫緩／加強審查／放行三級處置，分數鎖定以免 Demo 與簡報漂移。
+
+    structural 是金額加權前的結構分數（2026-12-30 前的「綜合」），risk 是加權後。
+    """
     body = client.post("/screen", json={"target": target, "amount_usdt": 500000}).json()
     assert body["decision"] == decision
+    assert body["structural_score"] == pytest.approx(structural, abs=1e-4)
     assert body["risk_score"] == pytest.approx(risk, abs=1e-4)
 
 

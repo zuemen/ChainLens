@@ -94,7 +94,14 @@ export interface Counterfactual {
 export interface ScreenResult {
   target: string
   amount_usdt: number
+  /** 綜合風險分數＝結構分數依申請金額加權後（只加不減、最多 +15%） */
   risk_score: number
+  /** 金額加權前：1 −（1 − 自身）×（1 − 關聯）。舊版 API 沒有此欄位 */
+  structural_score?: number
+  /** 申請金額的對數係數 0～1（1,000 USDT 以下 0、100 萬 USDT 以上 1） */
+  amount_factor?: number
+  /** 金額加權加了多少分（risk_score − structural_score） */
+  amount_uplift?: number
   self_score: number
   association_score: number
   /** 最終處置（規則引擎結論，或被模型升級後的結論） */

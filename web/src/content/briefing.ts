@@ -241,14 +241,14 @@ export const PAIN_POINTS: PainPoint[] = [
   },
   {
     pain: '手法一變，寫死的規則就失效',
-    evidence: '劇本情境七：中繼地址一進一出、金額原封不動往下傳，四類規則圖樣一個都沒命中，規則引擎綜合 0.19 判放行。Elliptic 第 43 期實驗也顯示，單押任何一個模型，手法一變就同時失效。',
+    evidence: '劇本情境七：中繼地址一進一出、金額原封不動往下傳，四類規則圖樣一個都沒命中，規則引擎綜合 0.21 判放行。Elliptic 第 43 期實驗也顯示，單押任何一個模型，手法一變就同時失效。',
     source: { label: '本專案劇本定義 chainlens/data/scenario.py（情境七）', label_en: 'Project scenario definition chainlens/data/scenario.py (scenario 7)', url: 'https://github.com/zuemen/ChainLens/blob/main/chainlens/data/scenario.py' },
     solution: '第二引擎：圖神經網路模型（GNN）讀 13 個結構特徵，判 0.98，把「放行」升為「加強審查」。模型只能升不能降，人做最後決定。',
-    seeIt: '出金審查・情境七（規則 0.19 → 模型 0.98）',
+    seeIt: '出金審查・情境七（規則 0.21 → 模型 0.98）',
     pain_en: 'Change the technique and hard-coded rules stop working',
-    evidence_en: 'Scenario 7: a relay address takes funds in and passes them straight on, amount untouched. None of the four rule patterns match, and the rule engine scores 0.19 — release. The Elliptic period-43 experiment shows the same thing: bet on any single model and a change in technique breaks it.',
+    evidence_en: 'Scenario 7: a relay address takes funds in and passes them straight on, amount untouched. None of the four rule patterns match, and the rule engine scores 0.21 — release. The Elliptic period-43 experiment shows the same thing: bet on any single model and a change in technique breaks it.',
     solution_en: 'Second engine: a graph neural network (GNN) reads 13 structural features, scores 0.98 and raises "release" to "enhanced review". The model can only escalate, never downgrade; a person makes the final call.',
-    seeIt_en: 'Screening · Scenario 7 (rules 0.19 → model 0.98)',
+    seeIt_en: 'Screening · Scenario 7 (rules 0.21 → model 0.98)',
     scenario: 7,
   },
   {
@@ -267,8 +267,8 @@ export const PAIN_POINTS: PainPoint[] = [
 
 /** 鏈鏡的四個強項：每一項都能在 Demo 裡驗證 */
 export const STRENGTHS = [
-  { title: '不靠黑名單', body: '從未被通報的地址，也能沿資金路徑攔下。', proof: '情境一：自身 0.33、關聯 0.60 → 綜合 0.73 暫緩出金' },
+  { title: '不靠黑名單', body: '從未被通報的地址，也能沿資金路徑攔下。', proof: '情境一：自身 0.33、關聯 0.60 → 結構 0.73，加 50 萬 USDT 金額權重 → 綜合 0.83 暫緩出金' },
   { title: '每個判定都可稽核', body: '圖樣、階數、路徑、逐筆金額與時間，全部列給你看。', proof: '13 條關聯證據、完整 STR 草稿' },
   { title: '不誤傷被害人與正常用戶', body: '資金來源方不加風險分，結構偵測不是寧可錯殺。', proof: '12 位被害人、5 位正常用戶全數放行' },
-  { title: '三級處置，不是一刀切', body: '暫緩出金、加強審查、放行，依風險距離分級。', proof: '情境二：3 階關聯 0.53 → 加強審查' },
+  { title: '三級處置，不是一刀切', body: '暫緩出金、加強審查、放行，依風險距離分級。', proof: '情境二：3 階關聯，綜合 0.60 → 加強審查' },
 ]

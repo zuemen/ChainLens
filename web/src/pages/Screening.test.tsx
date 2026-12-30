@@ -42,7 +42,7 @@ describe('Screening 離線快照保險網（I5）', () => {
     renderPage()
     screen.getByRole('button', { name: '執行出金審查' }).click()
 
-    await waitFor(() => expect(screen.getByText('0.73')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('0.83')).toBeDefined())
     expect(screen.getByText(/離線快照/)).toBeDefined()
   })
 
@@ -51,7 +51,7 @@ describe('Screening 離線快照保險網（I5）', () => {
     renderPage()
     screen.getByRole('button', { name: '執行出金審查' }).click()
 
-    await waitFor(() => expect(screen.getByText('0.73')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('0.83')).toBeDefined())
     expect(screen.getByText(/離線快照/)).toBeDefined()
   })
 
@@ -62,14 +62,14 @@ describe('Screening 離線快照保險網（I5）', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeDefined())
     expect(screen.queryByText(/離線快照/)).toBeNull()
-    expect(screen.queryByText('0.73')).toBeNull()
+    expect(screen.queryByText('0.83')).toBeNull()
   })
 
   it('帶 ?auto=1 進頁時自動執行一次審查，不必按按鈕', async () => {
     mockedPostScreen.mockRejectedValue(new ApiError(0, '無法連線'))
     renderPage('/screening?auto=1')
     await waitFor(() => expect(mockedPostScreen).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.getByText('0.73')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('0.83')).toBeDefined())
   })
 
   it('結果下方寫出真實地址的已知漏抓率，並說明本頁兩個引擎在真實地址上分不出好壞', async () => {
